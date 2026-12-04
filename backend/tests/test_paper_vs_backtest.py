@@ -64,6 +64,16 @@ class TestMatch(Base):
         r = self.check("CRYPTO_DIP_REVERSAL", lambda body: result(["2026-11-14"], [100_000], {"2026-11-14": [("ETH", 2001.0)]}))
         self.assertEqual(len(r["matched"]), 1)
 
+    def test_crypto_buy_without_oi_data_yet_is_not_a_difference(self):
+        # 2026-12-04: live skipped BTC (OI rising), the backtest bought it -- Binance's OI for that day was not published yet
+        self.account("CRYPTO_DIP_REVERSAL")
+        bt = result(["2026-11-14", "2026-11-15"], [100_000, 100_000], {"2026-11-14": [("ETH", 2000.0)], "2026-11-15": [("BTC", 50_000.0)]})
+        with mock.patch.object(P, "oi_last_day", lambda coin: "2026-11-14"):
+            r = self.check("CRYPTO_DIP_REVERSAL", lambda body: bt)
+        self.assertEqual([x["sym"] for x in r["only_backtest"]], ["ETH"])      # OI known that day: a real difference
+        self.assertEqual([x["sym"] for x in r["oi_pending"]], ["BTC"])
+        self.assertNotIn("BTC", " ".join(P.recent_differences(r, TODAY)))
+
     def test_three_strategies_in_one_account_add_their_profits(self):
         # results gap on the whole account, earnings drift on half (2026-11-22), momentum on 75% (2026-11-23): each adds its own profit
         from engine import momentum as MO

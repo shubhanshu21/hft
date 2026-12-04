@@ -87,6 +87,16 @@ def match(paper: list[dict], bt: list[dict], tolerance_days: int = 0) -> dict:
     return {"matched": matched, "only_paper": only_paper, "only_backtest": sorted(left, key=lambda x: x["day"])}
 
 
+def oi_last_day(coin: str) -> str:
+    """Last UTC day of Binance open-interest data the crypto backtest has for `coin` ("" if none); published a day late."""
+    from markets.crypto.strategies.tf_5min.dip_reversal.strategy import OI_DIR
+    p = OI_DIR / f"{coin}_metrics.csv.gz"
+    if not p.exists():
+        return ""
+    import pandas as pd
+    return str(pd.read_csv(p, usecols=["create_time"])["create_time"].iloc[-1])[:10]
+
+
 def check_account(con, account: str, today: date, run=None) -> dict:
     from engine import backtest_api as api
     run = run or (lambda body: api.run_strategy(*(lambda v: (v["market"], v["strategy"], v["params"]))(api.validate(body))))
@@ -135,6 +145,10 @@ def check_account(con, account: str, today: date, run=None) -> dict:
             if d >= dd:
                 expected[d] = round(expected[d] + amt * base[d] / ref, 2)
     m = match(paper_buys(con, account), buys, 1 if account.startswith("CRYPTO") else 0)
+    if account.startswith("CRYPTO"):     # no OI data yet that day: the backtest could not apply the live OI skip -- not a difference
+        last = {s: oi_last_day(s) for s in {x["sym"] for x in m["only_backtest"]}}
+        m["oi_pending"] = [x for x in m["only_backtest"] if x["day"] > last[x["sym"]]]
+        m["only_backtest"] = [x for x in m["only_backtest"] if x["day"] <= last[x["sym"]]]
     gaps = [x["gap_pct"] for x in m["matched"] if x["gap_pct"] is not None]
     return {"account": account, "start": start, "end": str(today), "expected": expected, **m,
             "avg_fill_gap_pct": round(sum(gaps) / len(gaps), 2) if gaps else None}
