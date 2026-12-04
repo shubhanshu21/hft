@@ -1,0 +1,9 @@
+[Unit]
+Description=Read-only trial: save board-meeting notices from NSE's and BSE's RSS feeds (stops itself on any refusal)
+
+[Service]
+Environment=PYTHONUNBUFFERED=1
+Type=oneshot
+WorkingDirectory=/var/www/html/hft/backend
+ExecStart=/var/www/html/hft/backend/.venv/bin/python3 -m markets.equity.results_feed
+TimeoutStartSec=3min

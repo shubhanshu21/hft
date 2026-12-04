@@ -1,0 +1,10 @@
+[Unit]
+Description=Board-meeting RSS collector: every 10 minutes, 08:00-22:00 IST, Mon-Fri
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 08..21:00/10:00 Asia/Kolkata
+OnCalendar=Mon..Fri *-*-* 22:00:00 Asia/Kolkata
+Persistent=false
+
+[Install]
+WantedBy=timers.target
