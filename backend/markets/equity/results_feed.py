@@ -1,6 +1,6 @@
 """Board-meeting notices from NSE's and BSE's public RSS feeds -> var/archive/nse/results_feed.csv.gz (2026-12-04, READ-ONLY TRIAL).
 
-Why: since 2026-12-03 NSE's main site (www.nseindia.com -> nseindia.in) refuses this server, and the results-gap calendar came from
+Why: since 2026-12-03 NSE's main site (www.nseindia.in) refused this server, and the results-gap calendar came from
 there. The feeds keep only the latest filings, so they are read every 10 minutes (hft-results-feed.timer) and every notice is saved.
 Nothing trades on this file yet: after a week it is checked (dated? complete?) before results gap may use it.
 Polite by design: honest client name, "only if changed" requests, and on the first refusal (401/403/429) it stops for good and sends
@@ -19,10 +19,11 @@ from pathlib import Path
 import pandas as pd
 
 from core.atomic_io import read_json, write_json
+from services.utils import nse_urls
 from core.paths import ARCHIVE_ROOT, DB_DIR
 
-FEEDS = {"nse": "https://nsearchives.nseindia.com/content/RSS/Board_Meetings.xml",          # board-meeting notices only
-         "bse": "https://www.bseindia.com/data/xml/announcements.xml"}                       # every filing: board meetings kept
+NSE_FEED = "/content/RSS/Board_Meetings.xml"                                                # on nse_urls.archives(): board-meeting notices only
+FEEDS = {"bse": "https://www.bseindia.com/data/xml/announcements.xml"}                       # every filing: board meetings kept
 OUT = ARCHIVE_ROOT / "nse" / "results_feed.csv.gz"
 STATE = DB_DIR / "results_feed_state.json"
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; paper-trading RSS reader)", "Accept": "application/rss+xml, application/xml"}
@@ -57,7 +58,7 @@ def collect(get=None, out: Path = OUT, state_path: Path = STATE, notify=None, lo
         from services.utils import telegram
         notify = telegram.send
     now, rows, lm = datetime.now().isoformat(timespec="seconds"), [], dict(st.get("last_modified") or {})
-    for src, url in FEEDS.items():
+    for src, url in {"nse": nse_urls.archives(NSE_FEED), **FEEDS}.items():
         try:
             r = get(url, {**HEADERS, **({"If-Modified-Since": lm[src]} if lm.get(src) else {})})
         except Exception as exc:                                        # network trouble is not a refusal: try again next time

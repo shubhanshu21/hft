@@ -20,6 +20,7 @@ from datetime import date, datetime, timedelta
 import pandas as pd
 
 from core.paths import CACHE_DIR
+from services.utils import nse_urls
 from markets.equity.strategies.tf_daily.earnings_drift.strategy import DATA_DIR, LIQ_DAYS
 
 POOL = 400
@@ -98,7 +99,7 @@ def fill_from_bhav(days: list[date], symbols: list[str], get=None, data_dir=None
     added = 0
     for d in sorted(days):
         try:
-            r = get(f"https://archives.nseindia.com/products/content/sec_bhavdata_full_{d:%d%m%Y}.csv")
+            r = get(f"{nse_urls.archives()}/products/content/sec_bhavdata_full_{d:%d%m%Y}.csv")
             bhav = bhav_ohlcv(r.text) if r.status_code == 200 else bhav_ohlcv("")
         except Exception as exc:
             log(f"bhavcopy {d}: {exc!s:.100}"); continue

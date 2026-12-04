@@ -95,6 +95,7 @@ The next timer run picks up a change; no restart needed (restart `hft-backtest-a
 | `MARGIN_REFRESH_MIN`, `MARGIN_MAX_AGE_HOURS`, `MARGIN_VERIFY` | how often Upstox margin rates are refreshed |
 | `BACKTEST_ADMIN_TOKEN` | token for the website's data-changing calls (unset = those calls are refused) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | alerts (optional) |
+| `NSE_WWW_URL`, `NSE_ARCHIVES_URL` | NSE's web addresses (`services/utils/nse_urls.py`; default `https://www.nseindia.in` / `https://nsearchives.nseindia.in`, NSE left .com in Dec 2026); change here if NSE moves again |
 
 `.env` still holds settings of removed parts (`DRYRUN_*`, `CURRENCY_*`, `EQUITY_*`, sandbox keys, ...); nothing reads them.
 

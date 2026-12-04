@@ -9,7 +9,7 @@ import pandas as pd
 from markets.equity import results_feed as F
 
 NSE_XML = """<rss><channel><title>NSE News - Board Meetings</title>
-<item><title>Infosys Limited</title><link>https://nsearchives.nseindia.com/corporate/INFY_1.pdf</link>
+<item><title>Infosys Limited</title><link>https://nsearchives.nseindia.in/corporate/INFY_1.pdf</link>
 <description>INFY|Board Meeting on 15-Jan-2027|Purpose: Financial Results</description><pubDate>04-Dec-2026 18:01:00</pubDate></item>
 </channel></rss>"""
 BSE_XML = """<rss><channel>

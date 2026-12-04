@@ -25,6 +25,7 @@ from functools import lru_cache
 import pandas as pd
 
 from core.paths import ARCHIVE_ROOT
+from services.utils import nse_urls
 
 GAP_MIN = 0.07                 # gap vs the market's median gap
 LEVERAGE = float(os.environ.get("RESULTS_GAP_LEVERAGE", 3.0))
@@ -73,7 +74,7 @@ def refresh_bhavcopy(today: date | None = None, get=None, days: int = 35, root=N
         if d.weekday() >= 5 or (root / f"{d}.csv.gz").exists() or (root / f"{d}.none").exists():
             continue
         try:
-            r = get(f"https://archives.nseindia.com/products/content/sec_bhavdata_full_{d:%d%m%Y}.csv")
+            r = get(f"{nse_urls.archives()}/products/content/sec_bhavdata_full_{d:%d%m%Y}.csv")
         except Exception:
             continue
         df = parse_bhav(r.text) if r.status_code == 200 else pd.DataFrame()
@@ -164,7 +165,7 @@ def refresh_calendar(today: date | None = None, get=None) -> int:
         from engine.research_data import nse_get as get
     today = today or date.today()
     a, b = today - timedelta(days=7), today + timedelta(days=7)
-    r = get(f"https://www.nseindia.com/api/corporate-board-meetings?index=equities&from_date={a:%d-%m-%Y}&to_date={b:%d-%m-%Y}")
+    r = get(f"{nse_urls.www()}/api/corporate-board-meetings?index=equities&from_date={a:%d-%m-%Y}&to_date={b:%d-%m-%Y}")
     df = pd.DataFrame(r.json() if r.status_code == 200 else [])
     if df.empty or "bm_symbol" not in df.columns:
         return 0

@@ -11,6 +11,7 @@ from datetime import date, timedelta
 import pandas as pd
 
 from markets.equity.strategies.tf_daily.earnings_drift.strategy import EVENTS_FILE
+from services.utils import nse_urls
 
 KEYS = ["bm_symbol", "bm_date", "bm_purpose"]
 
@@ -27,7 +28,7 @@ def run(start: date, log=print) -> int:
     frames, failed = [], []
     for m in month_starts(start, date.today()):
         nxt = (m.replace(day=28) + timedelta(days=4)).replace(day=1)
-        r = nse_get(f"https://www.nseindia.com/api/corporate-board-meetings?index=equities&from_date={m:%d-%m-%Y}&to_date={(nxt - timedelta(days=1)):%d-%m-%Y}")
+        r = nse_get(f"{nse_urls.www()}/api/corporate-board-meetings?index=equities&from_date={m:%d-%m-%Y}&to_date={(nxt - timedelta(days=1)):%d-%m-%Y}")
         if r.status_code == 200 and r.text.lstrip().startswith("["):
             frames.append(pd.DataFrame(r.json()).astype(str))
         else:

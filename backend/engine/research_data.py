@@ -32,13 +32,14 @@ from pathlib import Path
 import pandas as pd
 
 from core.paths import ARCHIVE_ROOT, BACKEND_ROOT
+from services.utils import nse_urls
 
 COLS = ["timestamp", "open", "high", "low", "close", "volume", "oi"]
 PACE_S = float(os.environ.get("UPSTOX_PACE_S", "1.2"))
 CHUNK_DAYS = 21                                     # 1-minute requests return at most 7,500 candles (~20 trading days)
 INDEXES = {"NIFTY50": "NSE_INDEX|Nifty 50", "NIFTYBANK": "NSE_INDEX|Nifty Bank", "INDIAVIX": "NSE_INDEX|India VIX"}
 OPTIONS_BAND = 0.03
-NSE_HEADERS = {"User-Agent": "Mozilla/5.0", "Accept": "*/*", "Referer": "https://www.nseindia.com/"}
+NSE_HEADERS = {"User-Agent": "Mozilla/5.0", "Accept": "*/*", "Referer": nse_urls.www("/")}
 _last_call = 0.0
 _deadline: float | None = None                     # --max-minutes: stop starting new work after this (progress is saved per unit)
 
@@ -236,7 +237,7 @@ def job_participant_oi(start="2020-01-01") -> None:
                 break
             out = root / f"{d}.csv"
             if d.weekday() < 5 and not out.exists() and not (root / f"{d}.none").exists():
-                url = f"https://archives.nseindia.com/content/nsccl/fao_participant_{kind}_{d:%d%m%Y}.csv"
+                url = f"{nse_urls.archives()}/content/nsccl/fao_participant_{kind}_{d:%d%m%Y}.csv"
                 try:
                     r = s.get(url, headers=NSE_HEADERS, timeout=20)
                     if r.status_code == 200 and "Client" in r.text:
@@ -322,7 +323,7 @@ def index_options(name: str, underlying: str, spot_file: str, band: float) -> No
 
 # ---------------------------------------------------------------------------------------------------------------- NSE flows, events, global
 NSE_API_HEADERS = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
-                   "Accept": "application/json,text/html,*/*", "Accept-Language": "en-US,en;q=0.9", "Referer": "https://www.nseindia.com/"}
+                   "Accept": "application/json,text/html,*/*", "Accept-Language": "en-US,en;q=0.9", "Referer": nse_urls.www("/")}
 GLOBAL_1M = {"ES=F": "SP500_FUT", "YM=F": "DOW_FUT", "NQ=F": "NASDAQ_FUT", "DX-Y.NYB": "DXY", "CL=F": "WTI", "BZ=F": "BRENT", "GC=F": "GOLD",
              "SI=F": "SILVER", "HG=F": "COPPER", "^TNX": "US10Y", "INR=X": "USDINR_SPOT", "^VIX": "US_VIX",
              # fair value of the thin rupee crosses: EURINR ~ EURUSD x USDINR (docs/CURRENCY_RESEARCH.md, ML section)
@@ -348,7 +349,7 @@ def nse_get(url: str):
 
 def job_fii_dii_cash() -> None:
     """FII/FPI and DII cash-market buy / sell / net (Rs crore), NSE provisional figures. NSE serves only the latest day: collect daily."""
-    r = nse_get("https://www.nseindia.com/api/fiidiiTradeReact")
+    r = nse_get(nse_urls.www("/api/fiidiiTradeReact"))
     df = pd.DataFrame(r.json())
     n = append_unique(ARCHIVE_ROOT / "nse" / "fii_dii_cash.csv", df, ["date", "category"])
     log(f"fii/dii cash: +{n} rows ({', '.join(sorted(df['date'].unique())) if not df.empty else 'none'})")
@@ -363,7 +364,7 @@ def parse_deals_csv(text: str) -> pd.DataFrame:
 def job_bulk_block() -> None:
     """Bulk and block deals (large named trades). NSE's archive keeps only the latest day; its history pages refuse servers: collect daily."""
     for kind in ("bulk", "block"):
-        r = nse_get(f"https://archives.nseindia.com/content/equities/{kind}.csv")
+        r = nse_get(f"{nse_urls.archives()}/content/equities/{kind}.csv")
         df = parse_deals_csv(r.text) if r.status_code == 200 else pd.DataFrame()
         n = append_unique(ARCHIVE_ROOT / "nse" / f"{kind}_deals.csv", df, list(df.columns)) if not df.empty else 0
         log(f"{kind} deals: +{n} rows")
@@ -392,7 +393,7 @@ def job_delivery(start="2020-01-01") -> None:
         out = root / f"{d}.csv"
         if d.weekday() < 5 and not out.exists() and not (root / f"{d}.none").exists():
             try:
-                r = s.get(f"https://archives.nseindia.com/products/content/sec_bhavdata_full_{d:%d%m%Y}.csv", headers=NSE_API_HEADERS, timeout=30)
+                r = s.get(f"{nse_urls.archives()}/products/content/sec_bhavdata_full_{d:%d%m%Y}.csv", headers=NSE_API_HEADERS, timeout=30)
                 if r.status_code == 200 and "SYMBOL" in r.text[:200]:
                     parse_bhavcopy(r.text, syms).to_csv(out, index=False)
                     got += 1
@@ -420,7 +421,7 @@ def job_events(start="2022-01-01") -> None:
         if key not in done or nxt > today - timedelta(days=31):               # past months once; the latest two again
             if out_of_time(f"board meetings {key}"):
                 break
-            r = nse_get(f"https://www.nseindia.com/api/corporate-board-meetings?index=equities&from_date={m:%d-%m-%Y}"
+            r = nse_get(f"{nse_urls.www()}/api/corporate-board-meetings?index=equities&from_date={m:%d-%m-%Y}"
                         f"&to_date={(nxt - timedelta(days=1)):%d-%m-%Y}")
             if r.status_code == 200:
                 df = pd.DataFrame(r.json())
@@ -432,7 +433,7 @@ def job_events(start="2022-01-01") -> None:
         n = append_unique(root / "board_meetings.csv", concat(frames), ["bm_symbol", "bm_date", "bm_purpose"])
         log(f"board meetings: +{n} rows")
     done_file.write_text("\n".join(sorted(done)))
-    r = nse_get(f"https://www.nseindia.com/api/event-calendar?index=equities&from_date={today:%d-%m-%Y}"
+    r = nse_get(f"{nse_urls.www()}/api/event-calendar?index=equities&from_date={today:%d-%m-%Y}"
                 f"&to_date={(today + timedelta(days=60)):%d-%m-%Y}")
     if r.status_code == 200:
         df = pd.DataFrame(r.json())
@@ -543,8 +544,8 @@ def job_currency_daily(start="2012-01-02") -> None:
             break
         key = d.isoformat()
         if d.weekday() < 5 and key not in done and key not in holidays:
-            url = (f"https://archives.nseindia.com/archives/cd/bhav/BhavCopy_NSE_CD_0_0_0_{d:%Y%m%d}_F_0000.csv.zip" if d >= date(2024, 7, 8)
-                   else f"https://archives.nseindia.com/archives/cd/bhav/CD_Bhavcopy{d:%d%m%y}.zip")
+            url = (f"{nse_urls.archives()}/archives/cd/bhav/BhavCopy_NSE_CD_0_0_0_{d:%Y%m%d}_F_0000.csv.zip" if d >= date(2024, 7, 8)
+                   else f"{nse_urls.archives()}/archives/cd/bhav/CD_Bhavcopy{d:%d%m%y}.zip")
             try:
                 r = s.get(url, headers=NSE_API_HEADERS, timeout=30)
                 if r.status_code == 200 and r.content[:2] == b"PK":
