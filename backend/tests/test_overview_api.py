@@ -154,3 +154,22 @@ class TestNeedsAttention(unittest.TestCase):
         o = A.overview(now=NOW, summary=summary)
         rg = next(a for a in o["accounts"] if a["id"] == "RESULTS_GAP")
         self.assertEqual(rg["differ"], [{"sym": "X", "day": "2026-10-28", "side": "only_backtest"}])
+
+
+class TestPaperDeposits(unittest.TestCase):
+    """2026-12-04: the account chart shows profit / loss by day; a top-up must count from its own day, so the page gets them."""
+    def test_deposits_by_day(self):
+        import sqlite3
+        from engine.database import TradingDB
+        with tempfile.TemporaryDirectory() as d:
+            db = TradingDB(Path(d) / "t.db")
+            db.init_account("RESULTS_GAP", 100000.0)
+            db.add_money("RESULTS_GAP", 20000, at="2026-12-02T10:00:00+05:30")
+            con = sqlite3.connect(Path(d) / "t.db")
+            self.assertEqual(A._deposits(con, "RESULTS_GAP"), [["2026-12-02", 20000.0]])
+            self.assertEqual(A._deposits(con, "CRYPTO_DIP_REVERSAL"), [])
+            con.close()
+
+    def test_an_old_db_without_the_table_gives_none(self):
+        import sqlite3
+        self.assertEqual(A._deposits(sqlite3.connect(":memory:"), "X"), [])

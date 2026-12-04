@@ -1,0 +1,27 @@
+// node --test tests/  -- the account chart shows profit / loss in rupees by day (2026-12-04, user's request)
+import test from "node:test";
+import assert from "node:assert/strict";
+import { pnlByDay, dayChange, dayKey } from "../src/lib/pnl.js";
+
+test("profit is booked money minus the money put in", () => {
+  const rows = [["2026-11-01", 100000], ["2026-11-02", 89000], ["2026-11-03", 98043]];
+  assert.deepEqual(pnlByDay(rows, 100000).map((p) => p.value), [0, -11000, -1957]);
+});
+
+test("a top-up is not profit: it counts from its own day", () => {
+  // started with Rs1L, added Rs20k on 11-02 (initial_capital already holds it): booked 120k that day = no profit
+  const rows = [["2026-11-01", 101000], ["2026-11-02", 121000], ["2026-11-03", 125000]];
+  assert.deepEqual(pnlByDay(rows, 120000, [["2026-11-02", 20000]]).map((p) => p.value), [1000, 1000, 5000]);
+});
+
+test("what one day made or lost", () => {
+  const s = [{ time: "a", value: 0 }, { time: "b", value: -11000 }, { time: "c", value: -1957 }];
+  assert.equal(dayChange(s, "a"), null);                        // the first day has nothing before it
+  assert.equal(dayChange(s, "b"), -11000);
+  assert.equal(dayChange(s, "c"), 9043);
+});
+
+test("the chart's day, as a string or {year, month, day}, becomes YYYY-MM-DD", () => {
+  assert.equal(dayKey("2026-11-07"), "2026-11-07");
+  assert.equal(dayKey({ year: 2026, month: 11, day: 7 }), "2026-11-07");
+});

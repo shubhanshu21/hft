@@ -266,7 +266,9 @@ def _value_results_gap(p: dict, live: dict) -> None:
     margin = cost / Upstox leverage); earnings_drift (same account since 2026-10-29) = delivery, the full cost is blocked."""
     from markets.equity.strategies.tf_daily.earnings_drift import strategy as ED
     from markets.equity.strategies.tf_intraday.results_gap import strategy as RG
-    swing = p.get("strategy") == ED.NAME
+    from markets.equity.strategies.tf_daily.momentum_12_1 import strategy as MO
+    mom = p.get("strategy") == MO.NAME                             # 2026-12-04: momentum holdings are cash swings too, not day trades
+    swing = mom or p.get("strategy") == ED.NAME
     try:                                                           # margin = what Upstox blocks for THIS stock (1x stocks: everything)
         st = json.loads(p.get("state") or "{}")
         lev = 1.0 if swing else max(1.0, float(st.get("upstox_leverage") or 5.0))
@@ -275,7 +277,8 @@ def _value_results_gap(p: dict, live: dict) -> None:
     p.pop("state", None)
     q = live.get(p.get("instrument_key")) or {}
     price = q.get("ltp")
-    size = (f"{int(p['qty'])} shares · swing, sold after {ED.HOLD_DAYS} trading days (bought {st.get('entry_date', '?')})" if swing
+    size = (f"{int(p['qty'])} shares · momentum, kept while in the month's top 20 (bought {st.get('entry_date', '?')})" if mom
+            else f"{int(p['qty'])} shares · swing, sold after {ED.HOLD_DAYS} trading days (bought {st.get('entry_date', '?')})" if swing
             else f"{int(p['qty'])} shares · sold at 15:20 today")
     p.update(market="equity", lot_size=1, units=p["qty"], size_text=size, price_now=price, prev_close=q.get("prev_close"),
              price_source="live" if price else None, price_time=q.get("trade_time"), bid=q.get("bid"), ask=q.get("ask"),
@@ -427,6 +430,14 @@ def _value_crypto(p: dict, live: dict) -> None:
              pretax_if_sold=round(net, 2))
 
 
+def _deposits(con, account: str) -> list:
+    """[[day, amount]] the user added (cli add-money); the account chart counts each from its own day (2026-12-04)."""
+    try:
+        return [[r[0][:10], float(r[1])] for r in con.execute("SELECT at, amount FROM deposits WHERE account_id = ? ORDER BY at, id", (account,))]
+    except Exception:                                             # an older DB without the table
+        return []
+
+
 def paper_summary(account: str = "CRYPTO_DIP_REVERSAL") -> dict:
     """A paper-trading account, read-only (SQLite opened mode=ro). Open positions are valued at the live Upstox price (else the last close)."""
     import sqlite3
@@ -457,6 +468,7 @@ def paper_summary(account: str = "CRYPTO_DIP_REVERSAL") -> dict:
                                                  "FROM trades WHERE account_id = ? ORDER BY exit_dt DESC LIMIT 500", (account,))]
         snaps = [dict(r) for r in con.execute("SELECT date, MAX(timestamp) AS ts, current_capital FROM portfolio_snapshots WHERE account_id = ? "
                                                 "GROUP BY date ORDER BY date", (account,))]
+        deposits = _deposits(con, account)
     finally:
         con.close()
     live = {} if account in ("CRYPTO_CALM", "CRYPTO_DIP_REVERSAL") else _live_prices([p["instrument_key"] for p in pos if p.get("instrument_key")])   # crypto: Delta Exchange India prices
@@ -482,7 +494,7 @@ def paper_summary(account: str = "CRYPTO_DIP_REVERSAL") -> dict:
     except Exception:                                             # the "Today" box must never break the page
         traceback.print_exc(); plan = []
     vs = backtest_check(account)
-    return {"available": True, "account_id": account, "accounts": tabs, "account": acc, "positions": pos, "trades": trades, "equity": snaps, "engine": engine, "plan": plan, "vs_backtest": vs,
+    return {"available": True, "account_id": account, "accounts": tabs, "account": acc, "positions": pos, "trades": trades, "equity": snaps, "deposits": deposits, "engine": engine, "plan": plan, "vs_backtest": vs,
             "stats": {"closed": len(trades), "wins": sum(1 for t in trades if (t["net_pnl"] or 0) > 0), "net": round(sum(t["net_pnl"] or 0 for t in trades)),
                       "fees": round(sum(t["total_friction"] or 0 for t in trades))}}
 

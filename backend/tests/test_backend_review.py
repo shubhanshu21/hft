@@ -54,6 +54,17 @@ class TestEquityMarginShown(unittest.TestCase):
         p = self.pos({}); A._value_results_gap(p, {})                    # older positions without the field: Upstox's usual 5x
         self.assertEqual(p["margin_used"], 10000.0)
 
+    def test_momentum_holding_is_cash_and_shown_as_a_swing(self):
+        """2026-12-04: momentum holdings were shown as results-gap day trades ("sold at 15:20 today", 5x margin, intraday fees)."""
+        from markets.equity.strategies.tf_daily.earnings_drift.strategy import delivery_costs
+        from markets.equity.strategies.tf_daily.momentum_12_1 import strategy as M
+        p = {**self.pos({"entry_date": "2026-12-01"}), "strategy": M.NAME}
+        A._value_results_gap(p, {"NSE_EQ|X": {"ltp": 510.0}})
+        self.assertEqual(p["margin_used"], 50000.0)                      # cash only: the full cost is in it
+        self.assertAlmostEqual(p["fees_if_sold"], delivery_costs(500.0, 510.0, 100)["total"], places=2)
+        self.assertNotIn("15:20", p["size_text"])
+        self.assertIn("top 20", p["size_text"])
+
 
 if __name__ == "__main__":
     unittest.main()
