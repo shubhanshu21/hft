@@ -45,7 +45,8 @@ def scores(p: dict, universe: int = UNIVERSE) -> pd.DataFrame:
     """12-1 momentum per day and stock; NaN outside the day's `universe` most-traded stocks (250-day median value) or below Rs20."""
     C, VAL = p["C"], p["VAL"]
     liq = VAL.rolling(LIQ_DAYS, min_periods=200).median()
-    univ = (liq.rank(axis=1, ascending=False) <= universe) & (C >= MIN_PRICE)
+    # last known close: a stock whose newest bar is late (HFCL/STLTECH are not in NSE's EQ bhavcopy) must not drop out (sold 2026-12-01)
+    univ = (liq.rank(axis=1, ascending=False) <= universe) & (C.ffill(limit=5) >= MIN_PRICE)
     return (C.shift(SKIP) / C.shift(LOOKBACK) - 1).where(univ)
 
 

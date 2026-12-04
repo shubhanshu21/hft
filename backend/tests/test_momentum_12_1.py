@@ -32,6 +32,13 @@ class TestSignals(unittest.TestCase):
         self.assertTrue(np.isnan(last["CHEAP"]))                  # below Rs20
         self.assertTrue(s.iloc[M.LOOKBACK - 1].isna().all())      # not enough history yet
 
+    def test_missing_latest_close_keeps_the_stock(self):
+        # 2026-12-01: HFCL / STLTECH (not in NSE's EQ bhavcopy) had no 30 Nov close yet -> blank score -> sold as "left the top 20"
+        p = panel()
+        full = M.scores(p, universe=5).iloc[-1]["S4"]
+        p["C"].iloc[-1, p["C"].columns.get_loc("S4")] = np.nan
+        self.assertAlmostEqual(M.scores(p, universe=5).iloc[-1]["S4"], full)
+
     def test_targets_strongest_first_and_skip_excluded(self):
         row = pd.Series({"A": 0.5, "B": 0.9, "C": np.nan, "D": 0.1})
         self.assertEqual(M.targets(row, 2), ["B", "A"])
