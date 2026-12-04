@@ -136,6 +136,9 @@ def indicators(p: dict) -> dict:
 def results_events() -> pd.DataFrame:
     """(symbol, meeting day) for every financial-results board meeting."""
     bm = pd.read_csv(EVENTS_FILE, usecols=["bm_symbol", "bm_date", "bm_purpose"])
+    from markets.equity.strategies.tf_intraday.results_gap.strategy import CALENDAR   # NSE refuses the nightly download since 2026-12-03:
+    if CALENDAR.exists():                                                              # results gap's calendar also holds BSE's list
+        bm = pd.concat([bm, pd.read_csv(CALENDAR, usecols=["bm_symbol", "bm_date", "bm_purpose"])])
     bm = bm[bm["bm_purpose"].str.contains("financial result", case=False, na=False)].copy()
     bm["d"] = pd.to_datetime(bm["bm_date"], format="%d-%b-%Y", errors="coerce")
     return bm.dropna(subset=["d"]).drop_duplicates(["bm_symbol", "d"]).rename(columns={"bm_symbol": "sym"})[["sym", "d"]]

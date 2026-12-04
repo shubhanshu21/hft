@@ -78,6 +78,38 @@ class TestCalendar(unittest.TestCase):
             got = S.candidates(date(2026, 10, 26), date(2026, 10, 23), cal)     # Monday; previous trading day Friday
         self.assertEqual(got, ["S01", "WIN"])
 
+    def test_bse_list_is_added_to_the_saved_calendar(self):
+        """2026-12-04: NSE refuses this server; BSE's upcoming-results list is the fallback. BSE drops a day once it has passed, so
+        the rows already saved (yesterday's meetings) must stay."""
+        class R:
+            status_code = 200
+            def json(self):
+                return [{"scrip_Code": "532538", "short_name": "ULTRACEMCO", "meeting_date": "18 Jan 2027"},
+                        {"scrip_Code": "500285", "short_name": "WIN", "meeting_date": "05 Dec 2026"}]
+        with tempfile.TemporaryDirectory() as d:
+            cal = Path(d) / "cal.csv"
+            pd.DataFrame({"bm_symbol": ["OLD", "WIN"], "bm_date": ["03-Dec-2026", "05-Dec-2026"], "bm_purpose": ["Financial Results"] * 2}).to_csv(cal, index=False)
+            with mock.patch.object(S, "CALENDAR", cal):
+                self.assertEqual(S.refresh_calendar_bse(get=lambda url: R()), 2)
+                got = pd.read_csv(cal)
+                with mock.patch.object(S, "universe", return_value=["OLD", "WIN", "ULTRACEMCO"]):
+                    self.assertEqual(S.candidates(date(2027, 1, 18), date(2027, 1, 15)), ["ULTRACEMCO"])   # same date format as NSE's
+        self.assertEqual(sorted(got["bm_symbol"]), ["OLD", "ULTRACEMCO", "WIN"])                     # old kept, WIN once
+
+    def test_bse_refusal_raises(self):
+        class R:
+            status_code = 403
+        with self.assertRaises(OSError):
+            S.refresh_calendar_bse(get=lambda url: R())
+
+    def test_bse_is_used_only_when_nse_gives_nothing(self):
+        with mock.patch.object(S, "refresh_calendar", return_value=5), mock.patch.object(S, "refresh_calendar_bse") as bse:
+            self.assertEqual(S.refresh_calendar_any(date(2026, 12, 7)), ("NSE", 5))
+            bse.assert_not_called()
+        for nse in (mock.patch.object(S, "refresh_calendar", return_value=0), mock.patch.object(S, "refresh_calendar", side_effect=OSError("403"))):
+            with nse, mock.patch.object(S, "refresh_calendar_bse", return_value=3):
+                self.assertEqual(S.refresh_calendar_any(date(2026, 12, 7)), ("BSE", 3))
+
     def test_prev_trading_day_skips_weekend_and_holiday(self):
         self.assertEqual(E.prev_trading_day(date(2026, 10, 26), set()), date(2026, 10, 23))
         self.assertEqual(E.prev_trading_day(date(2026, 10, 27), {date(2026, 10, 26)}), date(2026, 10, 23))
@@ -110,6 +142,7 @@ class EngineCase(unittest.TestCase):
         pd.DataFrame({"bm_symbol": ["WIN", "FLAT"], "bm_date": ["23-Oct-2026", "23-Oct-2026"], "bm_purpose": ["Financial Results"] * 2}).to_csv(cal, index=False)
         for p in (mock.patch.object(E, "STATE", self.tmp / "state.json"), mock.patch.object(S, "CALENDAR", cal),
                   mock.patch.object(S, "universe", return_value=UNI), mock.patch.object(S, "refresh_calendar", return_value=2),
+                  mock.patch.object(S, "refresh_calendar_bse", side_effect=OSError("no network in tests")),
                   mock.patch.object(E.ED, "STATE", self.tmp / "ed_state.json"), mock.patch.object(E.ED, "plan", return_value=[]),   # earnings_drift: own tests
                   mock.patch.object(E.MO, "STATE", self.tmp / "mo_state.json"), mock.patch.object(E.MO, "plan", return_value=[]),   # momentum: own tests
                   mock.patch.object(S, "established", return_value=True),                         # the one-year filter: own tests
@@ -230,6 +263,32 @@ class TestReviewFixes(EngineCase):
         with mock.patch.object(S, "refresh_calendar", side_effect=OSError("nse down")), mock.patch.object(S, "refresh_bhavcopy", return_value=0):
             out = E.run(self.db, FakeBroker({}), self.at(8, 50), set(), self.lookup, send=None)
         self.assertIn("calendar refresh failed", out[0])
+
+    def test_bse_fallback_at_0850_sends_no_warning(self):
+        sent = []
+        with mock.patch.object(S, "refresh_calendar", side_effect=OSError("403")), mock.patch.object(S, "refresh_calendar_bse", return_value=4), \
+                mock.patch.object(S, "refresh_bhavcopy", return_value=0):
+            out = E.run(self.db, FakeBroker({}), self.at(8, 50), set(), self.lookup, send=sent.append)
+        self.assertIn("BSE", out[0])
+        self.assertEqual(sent, [])
+
+    def test_stale_calendar_reaches_telegram(self):
+        """2026-12-04: NSE refuses this server; the refresh saved nothing and the old calendar was used without a word.
+        BSE fails too here (EngineCase), so the warning goes out."""
+        for refresh in (mock.patch.object(S, "refresh_calendar", return_value=0),
+                        mock.patch.object(S, "refresh_calendar", side_effect=OSError("403"))):
+            sent = []
+            with refresh, mock.patch.object(S, "refresh_bhavcopy", return_value=0):
+                E.run(self.db, FakeBroker({}), self.at(8, 50), set(), self.lookup, send=sent.append)
+            self.assertEqual(len(sent), 1)
+            self.assertIn("calendar", sent[0])
+            self.assertIn("23-Oct-2026", sent[0])                        # how far the saved copy reaches
+
+    def test_fresh_calendar_sends_no_warning(self):
+        sent = []
+        with mock.patch.object(S, "refresh_bhavcopy", return_value=0):
+            E.run(self.db, FakeBroker({}), self.at(8, 50), set(), self.lookup, send=sent.append)
+        self.assertEqual(sent, [])
 
     def test_fallback_to_the_old_list_is_reported(self):
         with mock.patch.object(S, "refresh_bhavcopy", return_value=0), mock.patch.object(S, "liquid_list", return_value=[]):

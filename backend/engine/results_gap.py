@@ -25,6 +25,8 @@ import json
 import sys
 from datetime import date, datetime, time as dtime, timedelta, timezone
 
+import pandas as pd
+
 import engine.config  # noqa: F401  -- loads backend/.env FIRST: the strategy reads RESULTS_GAP_LEVERAGE when it is imported
 from core.atomic_io import read_json, write_json
 from core.paths import DB_DIR
@@ -147,7 +149,7 @@ def enter(db, broker, now: datetime, holidays: set[date], lookup, lines: list) -
             _close(db, broker, p, now, "missed_exit", lines)
     if not S.CALENDAR.exists() or datetime.fromtimestamp(S.CALENDAR.stat().st_mtime, IST).date() != today:
         try:
-            S.refresh_calendar(today)
+            S.refresh_calendar_any(today)                           # NSE, else BSE's list (NSE refuses this server since 2026-12-03)
         except Exception as e:                                      # an old calendar still covers yesterday's results
             lines.append(f"results calendar refresh failed ({type(e).__name__}); using the saved one")
     cands = S.candidates(today, prev_trading_day(today, holidays))
@@ -314,6 +316,18 @@ def exit_all(db, broker, now: datetime, lines: list) -> None:
     _save_state(st)
 
 
+def stale_calendar_note() -> str:
+    """Plain words for the Telegram warning: when the saved results calendar was made and how far ahead it reaches."""
+    if not S.CALENDAR.exists():
+        return "The results calendar (NSE, then BSE) could not be downloaded and there is no saved copy: results gap buys nothing until it works."
+    cal = pd.read_csv(S.CALENDAR)
+    days = pd.to_datetime(cal["bm_date"], format="%d-%b-%Y", errors="coerce").dropna()
+    made = datetime.fromtimestamp(S.CALENDAR.stat().st_mtime, IST)
+    reach = f"lists results meetings up to {days.max():%d-%b-%Y}" if len(days) else "lists no results meetings"
+    return (f"The results calendar could not be updated today (NSE and BSE both failed). Results gap uses the copy saved {made:%d-%b-%Y}, which {reach}; "
+            "results announced after it are missed.")
+
+
 def run(db, broker, now: datetime, holidays: set[date], lookup, send=print) -> list[str]:
     """One timer run; the clock picks what to do. Returns the message lines (also sent to Telegram when there is news)."""
     init_account(db)
@@ -323,9 +337,13 @@ def run(db, broker, now: datetime, holidays: set[date], lookup, send=print) -> l
         return ["market closed today"]
     if t < dtime(9, 25):
         try:                                       # an NSE outage here must not fail the run (09:30 refreshes the calendar again)
-            n = f"{S.refresh_calendar(now.date())} results meetings in the last/next 7 days"
+            src, saved = S.refresh_calendar_any(now.date())     # NSE, else BSE's list (NSE refuses this server since 2026-12-03)
+            n = f"{saved} results meetings from {src}" + (" (last/next 7 days)" if src == "NSE" else " (upcoming, added to the saved ones)")
         except Exception as e:
-            n = f"calendar refresh failed ({type(e).__name__}; 09:30 tries again)"
+            src, n = None, f"calendar refresh failed ({type(e).__name__}; 09:30 tries again)"
+        if not src and send:                       # neither NSE nor BSE answered: the old calendar is used, say so
+            from services.utils import telegram as T
+            send(T.problem("Results calendar is old", stale_calendar_note(), "engine/results_gap.py (S.refresh_calendar_any)"))
         try:                                                          # yesterday's turnover for the liquid-stock list
             b = S.refresh_bhavcopy(now.date())
         except Exception as e:

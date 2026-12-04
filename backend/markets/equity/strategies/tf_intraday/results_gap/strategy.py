@@ -174,6 +174,41 @@ def refresh_calendar(today: date | None = None, get=None) -> int:
     return len(df)
 
 
+BSE_RESULTS = "https://api.bseindia.com/BseIndiaAPI/api/Corpforthresults/w"   # data behind bseindia.com/corporates/forth_results
+
+
+def refresh_calendar_bse(get=None) -> int:
+    """Fallback since NSE refuses this server (2026-12-03): BSE's upcoming results meetings, ADDED to the saved calendar -- BSE drops a
+    day once it has passed, so the meetings saved on earlier runs (yesterday's) must stay. BSE's short name is the NSE symbol (786/786
+    liquid stocks checked 2026-12-04). Returns meetings BSE listed; raises when BSE does not answer."""
+    if get is None:
+        import requests
+        get = lambda url: requests.get(url, timeout=30, headers={            # noqa: E731
+            "User-Agent": "Mozilla/5.0 (compatible; paper-trading RSS reader)", "Accept": "application/json", "Referer": "https://www.bseindia.com/"})
+    r = get(BSE_RESULTS)
+    if r.status_code != 200:
+        raise OSError(f"BSE results list answered {r.status_code}")
+    rows = [x for x in r.json() if x.get("short_name") and x.get("meeting_date")]
+    new = pd.DataFrame({"bm_symbol": [x["short_name"] for x in rows],
+                        "bm_date": [pd.to_datetime(x["meeting_date"], format="%d %b %Y").strftime("%d-%b-%Y") for x in rows],
+                        "bm_purpose": "Financial Results (BSE)"})
+    old = pd.read_csv(CALENDAR, dtype=str) if CALENDAR.exists() else pd.DataFrame(columns=["bm_symbol", "bm_date", "bm_purpose"])
+    CALENDAR.parent.mkdir(parents=True, exist_ok=True)
+    pd.concat([old, new]).drop_duplicates(["bm_symbol", "bm_date"]).to_csv(CALENDAR, index=False)
+    return len(new)
+
+
+def refresh_calendar_any(today: date | None = None) -> tuple[str, int]:
+    """NSE's calendar first; BSE's list when NSE refuses or sends nothing. Returns (source, meetings); raises when both fail."""
+    try:
+        n = refresh_calendar(today)
+        if n:
+            return "NSE", n
+    except Exception:
+        pass
+    return "BSE", refresh_calendar_bse()
+
+
 def candidates(today: date, prev_trading_day: date, calendar: pd.DataFrame | None = None) -> list[str]:
     """Stocks in today's universe whose results meeting fell on the previous trading day or any day since (incl. today)."""
     if calendar is None:

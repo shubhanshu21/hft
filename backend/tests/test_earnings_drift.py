@@ -239,6 +239,7 @@ class TestSharedAccount(Base):
         RGE.exit_all(self.db, Broker(ltp={"SWING": 110.0}), self.at(15, 20), [])
         self.assertEqual([p["symbol"] for p in self.db.get_open_positions(E.ACCOUNT)], ["SWING"])
         with mock.patch.object(RG, "candidates", return_value=[]), mock.patch.object(RG, "refresh_calendar", return_value=0), \
+                mock.patch.object(RG, "refresh_calendar_bse", side_effect=OSError("no network in tests")), \
                 mock.patch.object(RG, "universe", return_value=[]), mock.patch.object(RG, "CALENDAR", self.tmp / "cal.csv"):
             RGE.enter(self.db, Broker(ltp={"SWING": 110.0}), self.at(9, 30, day=27), set(), self.lookup, [])
         self.assertEqual([p["symbol"] for p in self.db.get_open_positions(E.ACCOUNT)], ["SWING"])
@@ -318,3 +319,24 @@ class TestSwitchedOff(Base):
         E.fill(self.db, Broker({"GOOD": 200.0, "OLD": 120.0}), self.at(9, 30), self.lookup, [])
         self.assertEqual(self.db.get_open_positions(E.ACCOUNT), [])                   # GOOD not bought, OLD sold as planned
         self.assertEqual(self.db.get_trades(account_id=E.ACCOUNT)[0]["symbol"], "OLD")
+
+
+class TestResultsEventsFromBse(unittest.TestCase):
+    """2026-12-04: NSE refuses the nightly results-dates download; results gap's calendar (BSE's list added to it) fills the gap."""
+    def test_calendar_rows_are_added_once(self):
+        with tempfile.TemporaryDirectory() as d:
+            ev, cal = Path(d) / "bm.csv.gz", Path(d) / "cal.csv"
+            pd.DataFrame({"bm_symbol": ["OLD", "SAME"], "bm_date": ["01-Dec-2026", "02-Dec-2026"],
+                          "bm_purpose": ["Financial Results", "Financial Results"]}).to_csv(ev, index=False, compression="gzip")
+            pd.DataFrame({"bm_symbol": ["SAME", "NEW", "OTHER"], "bm_date": ["02-Dec-2026", "08-Dec-2026", "09-Dec-2026"],
+                          "bm_purpose": ["Financial Results", "Financial Results (BSE)", "Fund Raising"]}).to_csv(cal, index=False)
+            with mock.patch.object(S, "EVENTS_FILE", ev), mock.patch.object(RG, "CALENDAR", cal):
+                got = S.results_events()
+        self.assertEqual(sorted(got["sym"]), ["NEW", "OLD", "SAME"])
+
+    def test_no_calendar_file_is_fine(self):
+        with tempfile.TemporaryDirectory() as d:
+            ev = Path(d) / "bm.csv.gz"
+            pd.DataFrame({"bm_symbol": ["OLD"], "bm_date": ["01-Dec-2026"], "bm_purpose": ["Financial Results"]}).to_csv(ev, index=False, compression="gzip")
+            with mock.patch.object(S, "EVENTS_FILE", ev), mock.patch.object(RG, "CALENDAR", Path(d) / "none.csv"):
+                self.assertEqual(list(S.results_events()["sym"]), ["OLD"])
