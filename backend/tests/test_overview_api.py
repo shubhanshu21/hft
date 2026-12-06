@@ -95,6 +95,19 @@ class TestOverview(unittest.TestCase):
         mcx = next(a for a in A.overview(now=NOW, summary=summary)["accounts"] if a["id"] == "EQUITY_BREAKOUT")
         self.assertEqual(mcx["today_pnl"], 0.0)
 
+    def test_no_trade_today_counts_nothing_for_today(self):
+        """2026-12-06 (Sunday): Upstox's net_change still holds Friday's move, so the Desk showed 'today -Rs22' with NSE shut.
+        A position whose last trade was before today (weekend, holiday, before 09:15) adds nothing to today."""
+        def summary(aid):
+            s = fake_summary(aid)
+            if aid == "EQUITY_BREAKOUT":
+                s["positions"] = [{"symbol": "CRUDEOILM", "direction": "long", "entry_time": "2026-10-26T09:10:17+05:30", "units": 10,
+                                   "price_now": 9700.0, "prev_close": 9650.0, "price_time": "2026-10-28T15:29:59+05:30",
+                                   "profit_now": 1060.0, "move_pct": 1.1}]
+            return s
+        mcx = next(a for a in A.overview(now=NOW, summary=summary)["accounts"] if a["id"] == "EQUITY_BREAKOUT")
+        self.assertEqual((mcx["open_pnl"], mcx["today_pnl"]), (1060.0, 0.0))
+
     def test_engine_problem_is_passed_through(self):
         crypto = next(a for a in self.o["accounts"] if a["id"] == "CRYPTO_DIP_REVERSAL")
         self.assertFalse(crypto["engine"]["ok"])

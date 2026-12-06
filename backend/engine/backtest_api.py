@@ -502,9 +502,12 @@ def paper_summary(account: str = "CRYPTO_DIP_REVERSAL") -> dict:
 def _today_part(p: dict, today: str, crypto: bool) -> float:
     """One open position's share of today's profit (2026-10-30): opened today -> its profit since entry; opened earlier -> only today's
     move, (price now - yesterday's close) x units, 0 when yesterday's close is unknown. Crypto has no daily close and holds trades at most
-    24 h, so it keeps the profit since entry."""
+    24 h, so it keeps the profit since entry. No trade yet today (weekend, holiday, before 09:15) -> 0: Upstox's net_change then still
+    holds the last session's move (2026-12-06)."""
     if crypto or str(p.get("entry_time") or today)[:10] >= today:
         return float(p.get("profit_now") or 0)
+    if str(p.get("price_time") or today)[:10] < today:
+        return 0.0
     px, prev = p.get("price_now"), p.get("prev_close")
     if px is None or prev is None:
         return 0.0
