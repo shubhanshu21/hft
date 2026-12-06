@@ -33,6 +33,7 @@ STEPS = [                            # (name, argv, exit codes that count as suc
     ("commodity daily series", [PY, "-m", "markets.commodity.daily_series"], {0}),     # daily gold / crude series for research (runs after "mcx data")
     ("crypto data", [PY, "-m", "markets.crypto.data"], {0}),                    # 5-min candles + funding: crypto dip_reversal's size scale and
                                                                                 # backtests (lost with the calm_coins timer 2026-10-20; re-added 2026-10-24)
+    ("crypto mood shadow", [PY, "-m", "engine.crypto_mood_shadow"], {0}),     # 2026-12-06: logs what the BTC-mood size rule WOULD bet; trades unchanged
     ("paper vs backtest", [PY, "-m", "engine.paper_vs_backtest", "--telegram"], {0}),
     ("results gap review", [PY, "-m", "engine.results_gap", "--review"], {0}),     # 2026-11-19: tells Telegram if the 3x day trades lose on average   # after every data step: each account's backtest over its own days
     ("db backup", [PY, "-m", "engine.backup_db"], {0}),

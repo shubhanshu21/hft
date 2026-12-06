@@ -1,0 +1,16 @@
+[Unit]
+Description=Record Delta Exchange India order books for the dip_reversal coins every 30 s (research data only, no orders)
+After=network-online.target
+
+[Service]
+Environment=PYTHONUNBUFFERED=1
+Type=simple
+WorkingDirectory=/var/www/html/hft/backend
+ExecStart=/var/www/html/hft/backend/.venv/bin/python3 -m engine.crypto_book_recorder
+Restart=always
+RestartSec=30
+# Writes var/archive/crypto/book/<UTC day>.csv (finished days gzipped, ~2 MB/day). Pauses itself while free disk < 2 GB.
+# Added 2026-12-06 (user's yes). Stop: systemctl --user stop hft-crypto-book-recorder.service
+
+[Install]
+WantedBy=default.target
