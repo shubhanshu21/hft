@@ -194,3 +194,10 @@ class TestIndexOptions(unittest.TestCase):
         out = pd.read_csv(tmp / "options" / "BANKNIFTY" / "2026-09-24.csv.gz")
         self.assertEqual(set(out["type"]), {"CE", "PE"})
         self.assertFalse((tmp / "options" / "BANKNIFTY" / "2099-01-01.csv.gz").exists())   # future expiries are not fetched
+
+
+class TestNightlyJobs(unittest.TestCase):
+    def test_nightly_run_downloads_no_options(self):
+        """2026-12-07: the user dropped options -- the nightly 'all' run no longer fetches Nifty / Bank Nifty option prices."""
+        self.assertFalse([j for j in rd.ALL_JOBS if "options" in j])
+        self.assertTrue(set(rd.ALL_JOBS) <= set(rd.JOBS))

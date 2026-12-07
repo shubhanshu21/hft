@@ -583,6 +583,12 @@ JOBS = {"equity-1m": job_equity_1m, "index": job_index, "index-futures": job_ind
         "currency-daily": job_currency_daily}
 
 
+# the collect-daily-or-lose-it sources first; Nifty/Bank Nifty options left the nightly run 2026-12-07 (user: no options now),
+# their jobs still run by name
+ALL_JOBS = ["fii-dii-cash", "bulk-block", "global-1m", "index", "participant-oi", "events", "delivery", "currency-daily", "index-futures",
+            "equity-1m"]
+
+
 def main(argv=None) -> int:
     from dotenv import load_dotenv
     load_dotenv(BACKEND_ROOT / ".env")
@@ -594,8 +600,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     global _deadline
     _deadline = time.time() + a.max_minutes * 60 if a.max_minutes else None
-    order = (["fii-dii-cash", "bulk-block", "global-1m", "index", "participant-oi", "events", "delivery", "currency-daily", "index-futures",
-              "equity-1m", "nifty-options-oi", "banknifty-options-oi"] if a.job == "all" else [a.job])     # the collect-daily-or-lose-it sources first
+    order = ALL_JOBS if a.job == "all" else [a.job]
     failed = []
     for name in order:
         if out_of_time(name):
