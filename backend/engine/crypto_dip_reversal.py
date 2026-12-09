@@ -31,7 +31,7 @@ import pandas as pd
 import requests
 
 from core.atomic_io import write_json
-from core.paths import DB_DIR
+from core.paths import CACHE_DIR, DB_DIR
 from engine.database import TradingDB
 from markets.crypto.strategies.tf_5min.dip_reversal import strategy as S
 from services.broker.delta_broker import DeltaDemoBroker, PRODUCTS as DELTA_COINS
@@ -79,6 +79,7 @@ STRATEGY_NAME = "dip_reversal"
 STATE_FILE = DB_DIR / "crypto_dip_reversal_state.json"
 INITIAL_CAPITAL_INR = 100000.0
 USDINR_FALLBACK = 92.5      # last resort only: used when the USD/INR reference feed is down, and every run that uses it says so
+FX_CACHE = CACHE_DIR / "usdinr_last.json"   # the last rate the feed gave: a better fallback than the fixed one (2026-12-09)
 MAX_LEVERAGE = 3.0
 
 # Portfolio-level ceilings (2026-10-26). MAX_LEVERAGE above is PER POSITION, and MAX_CONCURRENT (5) lets five of them run together, so
@@ -165,7 +166,11 @@ def init_account(db: TradingDB) -> None:
 
 
 def fetch_live_prices() -> dict:
-    out = {"prices": {}, "usdtinr": USDINR_FALLBACK, "fx_fallback": True, "timestamp": datetime.now(IST).isoformat()}
+    try:
+        last = float(json.loads(FX_CACHE.read_text())["rate"])
+    except (OSError, ValueError, KeyError, TypeError):
+        last = USDINR_FALLBACK
+    out = {"prices": {}, "usdtinr": last, "fx_fallback": True, "timestamp": datetime.now(IST).isoformat()}
     for c in S.COINS:                                 # Delta India quotes/settles in USD, but balances are effectively INR via a fixed rate
         try:
             r = requests.get(f"https://api.india.delta.exchange/v2/tickers/{c}USD", timeout=10)
@@ -180,17 +185,18 @@ def fetch_live_prices() -> dict:
         except Exception as e:
             _log.warning("Delta India ticker fetch error for %s: %s", c, e)
     try:                                               # USD/INR reference rate -- an independent public source, not tied to any exchange
-        r = requests.get("https://open.er-api.com/v6/latest/USD", timeout=10)
+        r = requests.get("https://open.er-api.com/v6/latest/USD", timeout=3)   # was 10: one slow answer made a run 14 s late (2026-12-09)
         if r.status_code == 200:
             rate = (r.json() or {}).get("rates", {}).get("INR")
             if rate:
                 out["usdtinr"] = float(rate)
                 out["fx_fallback"] = False
+                write_json(FX_CACHE, {"rate": float(rate), "at": out["timestamp"]})
     except Exception as e:
         _log.warning("USD/INR reference rate fetch error: %s", e)
     if out["fx_fallback"]:                             # never let the hardcoded rate pass as a live one
         _log.warning("USD/INR reference feed unavailable; using the fallback rate %.2f -- rupee P&L in this run is approximate.",
-                     USDINR_FALLBACK)
+                     out["usdtinr"])
     for c in S.COINS:                                 # fallback if Delta's own ticker failed for a coin
         if c not in out["prices"]:
             try:
@@ -453,7 +459,7 @@ def run_iteration(db: TradingDB, send_fn=None) -> dict:
     live_info = fetch_live_prices()
     lines = []
     if live_info.get("fx_fallback"):                 # said out loud, in the Telegram message, not only in the log
-        lines.append(f"⚠️ USD/INR reference feed unavailable -- using the fallback rate {USDINR_FALLBACK:.2f}; the rupee P&L of this "
+        lines.append(f"⚠️ USD/INR reference feed unavailable -- using the fallback rate {live_info['usdtinr']:.2f}; the rupee P&L of this "
                      "run is approximate.")
     if state.get("state_recovered"):
         lines.append(f"⚠️ The state file was unreadable: capital recovered from the database as {_inr(state['trading_capital'])}. "

@@ -179,6 +179,10 @@ class TestEngineRun(unittest.TestCase):
 class TestFxFallbackIsLoud(unittest.TestCase):
     """2026-10-26: the USD/INR rate fell back to a hardcoded 92.5 with nothing said, so rupee P&L silently used a stale rate."""
 
+    def setUp(self):
+        p = mock.patch.object(E, "FX_CACHE", Path(tempfile.mkdtemp()) / "usdinr.json")
+        p.start(); self.addCleanup(p.stop)
+
     def test_a_dead_fx_feed_is_flagged(self):
         with mock.patch.object(E.requests, "get", side_effect=OSError("down")):
             info = E.fetch_live_prices()
@@ -201,6 +205,36 @@ class TestFxFallbackIsLoud(unittest.TestCase):
              mock.patch.object(E.requests, "get", side_effect=OSError("no network in tests")):
             out = E.run_iteration(db, send_fn=None)
         self.assertTrue(any("fallback rate" in ln for ln in out["lines"]))
+
+    def test_a_dead_feed_uses_the_last_good_rate(self):
+        """2026-12-09: one 10-s timeout made the run 14 s late and fell back to the fixed 92.50 -- now the last rate that worked."""
+        resp = mock.Mock(status_code=200)
+        resp.json.return_value = {"rates": {"INR": 92.67}}
+        with mock.patch.object(E.requests, "get", return_value=resp):
+            E.fetch_live_prices()                                     # a good run saves the rate
+        with mock.patch.object(E.requests, "get", side_effect=OSError("timed out")):
+            info = E.fetch_live_prices()
+        self.assertTrue(info["fx_fallback"])                          # still said out loud: it is not a live rate
+        self.assertEqual(info["usdtinr"], 92.67)
+
+    def test_the_fx_feed_gets_a_short_timeout(self):
+        seen = {}
+        def get(url, **kw):
+            if "er-api" in url:
+                seen["timeout"] = kw.get("timeout")
+            raise OSError("down")
+        with mock.patch.object(E.requests, "get", side_effect=get):
+            E.fetch_live_prices()
+        self.assertLessEqual(seen["timeout"], 3)
+
+    def test_the_warning_names_the_rate_used(self):
+        db = TradingDB(Path(tempfile.mkdtemp()) / "t.db")
+        live = {"prices": {}, "usdtinr": 92.67, "fx_fallback": True, "timestamp": ""}
+        with mock.patch.object(E, "STATE_FILE", Path(tempfile.mkdtemp()) / "s.json"), \
+             mock.patch.object(E, "fetch_live_prices", return_value=live), \
+             mock.patch.object(E.requests, "get", side_effect=OSError("no network in tests")):
+            out = E.run_iteration(db, send_fn=None)
+        self.assertTrue(any("92.67" in ln for ln in out["lines"]))
 
 
 class TestLedgerSurvivesACrash(unittest.TestCase):
