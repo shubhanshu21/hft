@@ -131,6 +131,13 @@ def problems(now: datetime, sh=_systemctl, crypto_state: Path = CRYPTO_STATE, to
     if n and "rg_failed" not in out:
         out["rg_failed"] = (f"Results-gap engine had {n} failed run(s) today -- the last run succeeding does not mean the morning one did. "
                             "Check: journalctl --user -u hft-results-gap.service -n 30")
+    # the results-gap 10% disaster stop (2026-12-10): its 5-minute watch timer must be on, and its runs must not fail
+    if not unit_active("hft-results-gap-watch.timer", sh):
+        out["rg_watch_timer"] = "Results-gap disaster-stop timer is OFF -- a results-gap stock that crashes is held until 15:20."
+    n = failed_runs("hft-results-gap-watch.service", _today_start(now), run=journal)
+    if n:
+        out["rg_watch_failed"] = (f"Results-gap disaster-stop check failed {n} time(s) today. "
+                                  "Check: journalctl --user -u hft-results-gap-watch.service -n 30")
     # results_gap got no usable prices at its 09:30 check today (2026-10-26: Upstox's OHLC quote had no previous close). The engine
     # retries at 09:40 before it gives the day up, so alert only once that window has closed.
     try:

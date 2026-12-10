@@ -29,7 +29,7 @@ MON_0910 = datetime(2026, 10, 26, 9, 10, 4, tzinfo=IST)
 
 MON_0930 = datetime(2026, 10, 26, 9, 30, 9, tzinfo=IST)
 MON_0940 = datetime(2026, 10, 26, 9, 40, 6, tzinfo=IST)     # the buy-retry slot added 2026-10-26
-ALL_TIMERS = ("hft-crypto-dip-reversal.timer", "hft-results-gap.timer")
+ALL_TIMERS = ("hft-crypto-dip-reversal.timer", "hft-results-gap.timer", "hft-results-gap-watch.timer")
 
 
 def fake_sh(active=ALL_TIMERS, crypto=("success", None), mcx=("success", MON_0910), rg=("success", MON_0940)):
@@ -65,6 +65,14 @@ class TestProblems(Base):
         self.crypto_saved(MON_10 - timedelta(minutes=3))
         out = self.check(MON_10)
         self.assertEqual((out["problems"], self.sent), ({}, []))
+
+    def test_disaster_stop_timer_off_and_failed_run(self):
+        """2026-12-10: the results-gap 10% disaster stop runs every 5 minutes; off or failing = a crash is held to 15:20."""
+        self.crypto_saved(MON_10 - timedelta(minutes=3))
+        off = self.check(MON_10, sh=fake_sh(active=("hft-crypto-dip-reversal.timer", "hft-results-gap.timer")))["problems"]
+        self.assertIn("rg_watch_timer", off)
+        journal = lambda cmd: "hft-results-gap-watch.service: Failed with result 'exit-code'." if "hft-results-gap-watch.service" in cmd else ""
+        self.assertIn("rg_watch_failed", self.check(MON_10, journal=journal)["problems"])
 
     def test_crypto_not_run_for_a_while(self):
         self.crypto_saved(MON_10 - timedelta(minutes=40))

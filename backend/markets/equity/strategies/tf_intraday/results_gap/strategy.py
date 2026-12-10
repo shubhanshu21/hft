@@ -31,6 +31,8 @@ GAP_MIN = 0.07                 # gap vs the market's median gap
 LEVERAGE = float(os.environ.get("RESULTS_GAP_LEVERAGE", 3.0))
 SLIP = 0.0010                  # 10 bp a side (the backtest's conservative setting)
 MIN_PRICE = 20.0
+STOP = 0.10                    # disaster stop (2026-12-10, user "ok"): sell when a 5-minute close is 10%+ below the buy price
+PATHS = ARCHIVE_ROOT / "nse" / "results_gap_paths.pkl"   # {(sym, day): [(hh:mm, 5-minute close), 09:30..15:15]} for the stop
 CALENDAR = ARCHIVE_ROOT / "nse" / "results_calendar.csv"
 UNIVERSE_DIR = ARCHIVE_ROOT / "equity"
 BHAV_DIR = ARCHIVE_ROOT / "nse" / "bhav_eq"     # NSE's daily full bhavcopy, EQ series only (symbol, close, turnover), one file per day
@@ -307,9 +309,22 @@ def _results_days() -> set[tuple[str, str]]:
     return {(s, d.strftime("%Y-%m-%d")) for s, d in zip(bm["bm_symbol"], pd.to_datetime(bm["bm_date"], format="%d-%b-%Y", errors="coerce")) if not pd.isna(d)}
 
 
+def stop_exit(entry: float, closes) -> tuple[str, float] | None:
+    """The disaster stop on one day's 5-minute closes [(hh:mm, close)]: the first close at or below entry x (1 - STOP), as the live
+    watch run sees it (it checks seconds after each 5-minute candle closes). None = not hit, or no saved path (hold to 15:20)."""
+    for hm, c in closes or ():
+        if c <= entry * (1 - STOP):
+            return hm, float(c)
+    return None
+
+
+def load_paths() -> dict:
+    return pd.read_pickle(PATHS) if PATHS.exists() else {}
+
+
 def backtest(capital: float = 100_000, start: str = "2022-09-01", end: str = "2100-01-01", leverage: float = LEVERAGE, progress=None,
              days_df: pd.DataFrame | None = None, results: set | None = None, universe: str = "liquid",
-             liquid_rows: pd.DataFrame | None = None) -> dict:
+             liquid_rows: pd.DataFrame | None = None, paths: dict | None = None) -> dict:
     """The website's replay shape: {days, equity, events, pos, bars, metrics, trades}. Capital split across each morning's signals,
     notional = leverage x capital, compounding.
     universe="liquid" (default, 2026-10-29): signals from every stock that was liquid at the time (liquid_days.py: >= LIQUID_MIN median
@@ -343,6 +358,7 @@ def backtest(capital: float = 100_000, start: str = "2022-09-01", end: str = "21
                 & (L["v_pre"] >= MIN_PRE_VALUE) & (L["o930"] >= MIN_PRICE) & (L["turn20"].fillna(0) >= LIQUID_MIN)]
         sig = sig[[established(s, d) for s, d in zip(sig["sym"], sig["day"])]]        # traded heavily for a year (2026-11-09)
     by_day = {d: g for d, g in sig.groupby("day")}
+    paths = load_paths() if paths is None else paths
     cap, equity, events, closed, trades = float(capital), [], [], [], []
     for k, d in enumerate(days):
         if progress is not None and k % max(1, len(days) // 100) == 0:
@@ -356,16 +372,18 @@ def backtest(capital: float = 100_000, start: str = "2022-09-01", end: str = "21
                 qty = int(per // r["o930"])
                 if qty < 1:
                     continue
-                c = costs(r["o930"], r["c1520"], qty)
-                gross = (r["c1520"] - r["o930"]) * qty
+                hit = stop_exit(float(r["o930"]), paths.get((r["sym"], d)))
+                out_px, why = (hit[1], "disaster_stop") if hit else (float(r["c1520"]), "end_of_day")
+                c = costs(r["o930"], out_px, qty)
+                gross = (out_px - r["o930"]) * qty
                 net = gross - c["total"]
                 pnl += net
                 ev.append({"t": "buy", "side": "long", "sym": r["sym"], "q": qty, "px": round(r["o930"], 2), "entry": round(r["o930"], 2),
-                           "note": f"BUY {r['sym']} at 09:30: opened {r['xgap']:+.1%} vs the market after results, still rising"})
-                ev.append({"t": "sell", "side": "long", "sym": r["sym"], "q": qty, "px": round(r["c1520"], 2), "entry": round(r["o930"], 2),
-                           "pnl": round(net), "fees": round(c["total"] - c["slippage"]), "slip": round(c["slippage"]), "hours": 5.8, "why": "end_of_day"})
+                           "note": f"BUY {r['sym']} at 09:30: opened {r['xgap']:+.1%} vs the market after results, still rising", "stopped": bool(hit)})
+                ev.append({"t": "sell", "side": "long", "sym": r["sym"], "q": qty, "px": round(out_px, 2), "entry": round(r["o930"], 2),
+                           "pnl": round(net), "fees": round(c["total"] - c["slippage"]), "slip": round(c["slippage"]), "hours": 5.8, "why": why})
                 closed.append({"net": net, "fees": c["total"] - c["slippage"], "gross": gross, "slip": c["slippage"], "days": 0})
-                trades.append({"symbol": r["sym"], "day": d, "entry": r["o930"], "exit": r["c1520"], "qty": qty, "gap_vs_mkt": round(r["xgap"], 4),
+                trades.append({"symbol": r["sym"], "day": d, "entry": r["o930"], "exit": out_px, "qty": qty, "gap_vs_mkt": round(r["xgap"], 4),
                                "pnl": round(net), "won": net > 0})
             cap += pnl
         events.append(ev)

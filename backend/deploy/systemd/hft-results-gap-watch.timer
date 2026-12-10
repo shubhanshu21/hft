@@ -1,0 +1,12 @@
+[Unit]
+Description=Results-gap disaster stop check, 5 s after every 5-minute candle 09:35-15:15 IST, Mon-Fri (does nothing when no results-gap stock is held)
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 09:35/5:05 Asia/Kolkata
+OnCalendar=Mon..Fri *-*-* 10..14:00/5:05 Asia/Kolkata
+OnCalendar=Mon..Fri *-*-* 15:00,05,10,15:05 Asia/Kolkata
+AccuracySec=1s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

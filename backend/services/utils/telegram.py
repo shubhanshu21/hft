@@ -125,7 +125,7 @@ def inr(v: float) -> str:
 # Each trade is a short block: the stock and size, the money, why, and the stop; every message ends with the account value.
 # ---------------------------------------------------------------------------------------------------------------------------
 WHY = {   # stored exit reasons -> plain words
-    "stop": "hit the stop-loss", "end_of_day": "day trade, sold at 15:20", "missed_exit": "sold at the next run (the 15:20 sale was missed)",
+    "stop": "hit the stop-loss", "disaster_stop": "fell 10% below the buy price (disaster stop), sold at once", "end_of_day": "day trade, sold at 15:20", "missed_exit": "sold at the next run (the 15:20 sale was missed)",
     "held_40_days": "held 40 trading days, as planned", "dead_money": "still below the buy price after 20 trading days",
     "rebalance": "no longer in the top 3", "rebalance_next_contract": "moved to the next month's contract",
     "roll_before_expiry": "contract about to expire, moved to the next month", "trimmed": "position made smaller at the re-check",

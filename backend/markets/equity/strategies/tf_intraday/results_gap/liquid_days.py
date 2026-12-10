@@ -91,6 +91,22 @@ def new_rows(O: pd.DataFrame, C: pd.DataFrame, hit: set, panel: list[str], after
     return out
 
 
+def path_of(bars) -> list | None:
+    """One day's 5-minute closes 09:30..15:15 as [(hh:mm, close)] -- what the 10% disaster stop checks (strategy.stop_exit)."""
+    if bars is None or not len(bars):
+        return None
+    b = bars.assign(hm=bars["timestamp"].str[11:16]).sort_values("hm")
+    b = b[(b["hm"] >= "09:30") & (b["hm"] <= "15:15")]
+    return [(h, float(c)) for h, c in zip(b["hm"], b["close"])]
+
+
+def save_path(sym: str, day: str, path: list) -> None:
+    from markets.equity.strategies.tf_intraday.results_gap import strategy as S
+    d = S.load_paths()
+    d[(sym, day)] = path
+    pd.to_pickle(d, S.PATHS)
+
+
 def topup() -> int:
     """Add the days since the table's last day (nightly, engine/nightly.py). The 414's 5-minute archive stopped at 2026-10-15, so these come
     from the all-NSE daily archive + one Upstox request per candidate. Returns the rows added."""
@@ -106,11 +122,18 @@ def topup() -> int:
     res = S._results_days()
     hit = res | {(s, nxt[d]) for s, d in res if d in nxt}
 
+    got = {}
+
     def fetch(sym, day):
         key = get_instrument_key(sym)
-        return pd.DataFrame(fetch_intraday_candles_range(broker, key, 5, day, day)) if key else None
+        got[(sym, day)] = pd.DataFrame(fetch_intraday_candles_range(broker, key, 5, day, day)) if key else None
+        return got[(sym, day)]
 
     new = new_rows(ind["O"], ind["C"], hit, S.market_panel(), old["day"].max(), fetch)
+    for r in new:                                       # the day's 5-minute closes for the disaster-stop backtest (2026-12-10)
+        path = path_of(got.get((r["sym"], r["day"])))
+        if path:
+            save_path(r["sym"], r["day"], path)
     if new:
         save(pd.concat([old, pd.DataFrame(new, columns=COLS)], ignore_index=True).drop_duplicates(["sym", "day"]).sort_values(["day", "sym"]).reset_index(drop=True))
     CHECKED.write_text(days[-1])

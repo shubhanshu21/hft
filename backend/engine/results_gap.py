@@ -316,6 +316,21 @@ def exit_all(db, broker, now: datetime, lines: list) -> None:
     _save_state(st)
 
 
+def watch(db, broker, now: datetime) -> list[str]:
+    """The disaster stop (2026-12-10): run seconds after each 5-minute candle closes, 09:35-15:15. A results-gap stock whose price is
+    S.STOP (10%) or more below its buy price is sold at once; nothing else is touched. No results-gap holding = no Upstox call."""
+    own = [p for p in _own(db) if p.get("instrument_key")]
+    if not own:
+        return []
+    px = broker.get_ltp_batch([p["instrument_key"] for p in own]) or {}
+    lines: list[str] = []
+    for p in own:
+        last = px.get(p["instrument_key"])
+        if last and float(last) <= float(p["entry_price"]) * (1 - S.STOP):
+            _close(db, broker, p, now, "disaster_stop", lines)
+    return lines
+
+
 def stale_calendar_note() -> str:
     """Plain words for the Telegram warning: when the saved results calendar was made and how far ahead it reaches."""
     if not S.CALENDAR.exists():
@@ -424,6 +439,7 @@ def main(argv=None) -> int:
     ap.add_argument("--status", action="store_true")
     ap.add_argument("--no-telegram", action="store_true")
     ap.add_argument("--review", action="store_true", help="nightly: Telegram if the live day trades since the 3x switch lose on average")
+    ap.add_argument("--watch", action="store_true", help="every 5 minutes 09:35-15:15: the 10%% disaster stop on today's results-gap stocks")
     a = ap.parse_args(argv)
     db = TradingDB()
     if a.review:
@@ -442,6 +458,20 @@ def main(argv=None) -> int:
     except Exception as e:                       # say so: without the list, holidays count as trading days (earnings_drift sells early)
         holidays = set()
         print(f"WARNING: NSE holiday list unavailable ({type(e).__name__}) -- treating every weekday as a trading day")
+    if a.watch:
+        now = datetime.now(IST)
+        if now.weekday() >= 5 or now.date() in holidays:
+            return 0
+        with account_lock(ACCOUNT):
+            out = watch(db, _get_broker(), now) if _own(db) else []
+        if out:
+            from services.utils import telegram as T
+            acc = db.get_account(ACCOUNT)
+            msg = T.message("🛑", "SOLD · Equity (disaster stop)", [ln.split(" ", 1)[1] if ln.startswith("SOLD ") else ln for ln in out],
+                            value=float(acc["current_capital"]), start=float(acc["initial_capital"]))
+            print(msg) if a.no_telegram else telegram.send(msg)
+        print("\n".join(out) if out else "disaster stop: nothing to sell")
+        return 0
     with account_lock(ACCOUNT):
         out = run(db, _get_broker(), datetime.now(IST), holidays, get_instrument_key, send=print if a.no_telegram else telegram.send)
     print("\n".join(out) if out else "nothing to do at this time")

@@ -1,0 +1,9 @@
+[Unit]
+Description=Results-gap 10% disaster stop: sells today's results-gap stock if it is 10%+ below the buy price (paper only, no real orders)
+
+[Service]
+Environment=PYTHONUNBUFFERED=1
+Type=oneshot
+WorkingDirectory=/var/www/html/hft/backend
+ExecStart=/var/www/html/hft/backend/.venv/bin/python3 -m engine.results_gap --watch
+TimeoutStartSec=4min

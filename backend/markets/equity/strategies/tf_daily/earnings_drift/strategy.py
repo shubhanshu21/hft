@@ -283,7 +283,7 @@ def results_gap_buys(start: str, end: str) -> dict:
     out = {}
     for d, evs in zip(r["days"], r["events"]):
         for e in evs:
-            if e.get("t") == "buy":
+            if e.get("t") == "buy" and not e.get("stopped"):            # a disaster-stopped stock was sold at once, nothing to keep
                 out.setdefault(pd.Timestamp(str(d)[:10]), []).append((e["sym"], float(e["px"])))
     return out
 
