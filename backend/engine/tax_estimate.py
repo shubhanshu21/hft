@@ -23,9 +23,29 @@ STATE = CACHE_DIR / "tax_reminder.json"
 SWING = ("earnings_drift", "momentum_12_1")
 
 
-def settings() -> dict:
-    return {"other_income": float(os.environ.get("TAX_OTHER_INCOME") or 0),
+SETTINGS_FILE = DB_DIR / "tax_settings.json"          # 2026-12-10: set from the website's Desk; .env is the fallback, never written
+
+
+def settings(path=None) -> dict:
+    base = {"other_income": float(os.environ.get("TAX_OTHER_INCOME") or 0),
             "crypto": os.environ.get("TAX_CRYPTO_RULE") or "business", "swing": os.environ.get("TAX_SWING") or "capital_gains"}
+    return base | {k: v for k, v in read_json(path or SETTINGS_FILE).items() if k in base}
+
+
+def save_settings(body: dict, path=None) -> dict:
+    """Check and store the website's tax settings; raises ValueError on a bad value."""
+    try:
+        other = float(body.get("other_income") or 0)
+    except (TypeError, ValueError):
+        raise ValueError("other income must be a number") from None
+    crypto, swing = str(body.get("crypto") or ""), str(body.get("swing") or "")
+    if not 0 <= other <= 1e9:
+        raise ValueError("other income must be between 0 and 100 crore")
+    if crypto not in CRYPTO_KIND or swing not in ("capital_gains", "business"):
+        raise ValueError("unknown crypto or swing rule")
+    out = {"other_income": other, "crypto": crypto, "swing": swing}
+    write_json(path or SETTINGS_FILE, out)
+    return out
 
 
 def incomes(rows: list[dict], crypto: str = "business", swing: str = "capital_gains") -> list[T.Income]:

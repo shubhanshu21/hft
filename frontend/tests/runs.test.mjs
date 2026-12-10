@@ -43,3 +43,22 @@ test("a past full year stays as picked; last 12 months rolls forward; nothing sa
   assert.deepEqual(openDates({ start: "2025-11-21", end: "2026-11-21", year: "12m" }, "2026-12-10"), { start: "2025-12-10", end: "2026-12-10" });
   assert.equal(openDates(null, "2026-12-10"), null);
 });
+
+import { runNote } from "../src/lib/runs.js";
+test("runNote: money, leverage, tax and old-rule flag", () => {
+  const combo = { created: "2026-12-10T18:20:00+00:00", params: { capital: 300000, tax: "law", parts: [{ strategy: "results_gap", params: { leverage: 3 } }] } };
+  assert.deepEqual(runNote(combo), { text: "₹3L · 3x · after tax", old: false });
+  assert.equal(runNote({ ...combo, created: "2026-12-10T12:00:00+00:00" }).old, true);           // separate money, before one pot
+  assert.deepEqual(runNote({ params: { capital: 50000, leverage: 3 } }), { text: "₹50,000 · 3x · before tax", old: true });
+  assert.equal(runNote({ params: { capital: 1e5, tax: "none" } }).text, "₹1L · tax off");
+});
+
+import { compareRows } from "../src/lib/runs.js";
+test("compareRows: the same metric for both runs, '-' when one lacks it", () => {
+  const a = { params: { start: "2023-01-01", end: "2026-12-09" }, metrics: { start_capital: 100000, final_equity: 1620000, final_pretax: 1685000, cagr_pct: 105.4, max_drawdown_pct: -23.1, trades: 436 } };
+  const b = { params: { start: "2023-01-01", end: "2026-12-09" }, metrics: { start_capital: 100000, final_equity: 961000 } };
+  const rows = Object.fromEntries(compareRows(a, b).map(([k, x, y]) => [k, [x, y]]));
+  assert.deepEqual(rows["End, before tax"], ["₹16,85,000", "₹9,61,000"]);              // no tax run: before = end
+  assert.deepEqual(rows["Worst fall"], ["-23.1%", "-"]);
+  assert.deepEqual(rows.Dates, ["2023-01-01 → 2026-12-09", "2023-01-01 → 2026-12-09"]);
+});

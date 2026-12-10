@@ -24,3 +24,27 @@ export function openDates(saved, today) {
   if (saved.year === "12m") { const d = new Date(`${today}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - 365); return { start: d.toISOString().slice(0, 10), end: today }; }
   return { start: saved.start, end: today };
 }
+
+// Saved-run line for the Research list (2026-12-10): start money + main settings, and `old` when the run was made before a rule
+// change that moves its numbers -- no income tax (before 10 Dec 2026) or several equity strategies added as separate money
+// (before the one-pot replay, commit 6ad12aa).
+const ONE_POT_FROM = "2026-12-10T18:14:35+00:00";
+export function runNote(r) {
+  const p = r?.params ?? {}, bits = [];
+  if (p.capital) bits.push(`₹${p.capital >= 1e5 ? `${+(p.capital / 1e5).toFixed(2)}L` : Math.round(p.capital).toLocaleString("en-IN")}`);
+  const lev = p.leverage ?? p.parts?.find((x) => x.strategy === "results_gap")?.params?.leverage;
+  if (lev) bits.push(`${lev}x`);
+  bits.push(!p.tax ? "before tax" : p.tax === "none" ? "tax off" : "after tax");
+  const old = !p.tax || (!!p.parts?.length && (r.created ?? "") < ONE_POT_FROM);
+  return { text: bits.join(" · "), old };
+}
+
+// Two saved runs side by side on Research (2026-12-10): rows of [label, a, b] from each run's list metrics; "-" when missing.
+export function compareRows(a, b) {
+  const L = (v) => v == null ? "-" : `₹${Math.round(v).toLocaleString("en-IN")}`, P = (v) => v == null ? "-" : `${v > 0 ? "+" : ""}${(+v).toFixed(1)}%`;
+  const rows = [["Start money", (m) => L(m.start_capital)], ["End, after tax", (m) => L(m.final_equity)], ["End, before tax", (m) => L(m.final_pretax ?? m.final_equity)],
+    ["Tax paid", (m) => L(m.tax_paid)], ["Return a year", (m) => P(m.cagr_pct)], ["Worst fall", (m) => P(m.max_drawdown_pct)],
+    ["Trades", (m) => m.trades ?? "-"], ["Won", (m) => P(m.win_rate_pct)]];
+  return [["Dates", dates2(a), dates2(b)], ...rows.map(([k, f]) => [k, f(a?.metrics ?? {}), f(b?.metrics ?? {})])];
+}
+const dates2 = (r) => `${r?.params?.start ?? "?"} → ${r?.params?.end ?? "?"}`;

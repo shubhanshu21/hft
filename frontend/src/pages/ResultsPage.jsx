@@ -4,10 +4,10 @@ import Pane from "../components/ui/Pane.jsx";
 import Icon from "../components/ui/Icon.jsx";
 import { clearRuns, deleteRun, getRun, getSample, listRuns, listSamples, renameRun } from "../api/client.js";
 import { go } from "../hooks/useHashRoute.js";
-import { defaultRunKey, groupRuns } from "../lib/runs.js";
+import { compareRows, defaultRunKey, groupRuns, runNote } from "../lib/runs.js";
 import { filterItems } from "../lib/palette.js";
 import PageHead from "../components/ui/PageHead.jsx";
-import { BTN_DANGER, BTN_MAIN, CARD, ERROR, LINK_BTN, NONE, NOTE, NOTE_SM, RUN_TITLE, STACK, runItem } from "../lib/ui.js";
+import { BTN_DANGER, BTN_MAIN, CARD, ERROR, LINK_BTN, NONE, NOTE, NOTE_SM, RUN_TITLE, STACK, TABLE, TABLE_WRAP, runItem } from "../lib/ui.js";
 
 const title = (r) => r.label || `${r.strategy} on ${r.market}`;
 const dates = (r) => `${r.params?.start ?? ""} → ${r.params?.end ?? ""}`;
@@ -22,6 +22,7 @@ export default function ResultsPage({ runId }) {
   const [confirm, setConfirm] = useState(null);      // "one" | "all": the button asks once more before deleting (no browser dialogs)
   const [naming, setNaming] = useState(null);        // text while renaming
   const [q, setQ] = useState("");
+  const [vs, setVs] = useState("");                  // id of a second saved run to compare with
 
   const refresh = () => listRuns().then((r) => setSaved(r.filter((x) => x.status === "done"))).catch(() => {});
   useEffect(() => { listSamples().then(setSamples).catch(() => {}); refresh(); }, [runId]);
@@ -66,7 +67,7 @@ export default function ResultsPage({ runId }) {
             const r = it.run, ret = r?.metrics?.return_pct;
             return (
               <a key={it.key} href={`#/results/${it.key}`} className={runItem(it.key === key)}>
-                <span className={RUN_TITLE}>{r ? title(r) : `Example: ${it.sample.title}`}<small>{r ? `${r.market} · ${dates(r)}` : "shipped example"}</small></span>
+                <span className={RUN_TITLE}>{r ? title(r) : `Example: ${it.sample.title}`}<small>{r ? `${r.market} · ${dates(r)}` : "shipped example"}</small>{r && (() => { const n = runNote(r); return <small>{n.text}{n.old && <span className="ml-1.5 rounded bg-[#fef3c7] px-1 text-[#92400e]" title="Made before income tax or the one-pot equity replay -- run it again for today's rules">old rules</span>}</small>; })()}</span>
                 {ret != null && <b className={ret >= 0 ? "up" : "down"}>{ret >= 0 ? "+" : ""}{Math.round(ret)}%</b>}
               </a>);
           })}
@@ -88,11 +89,23 @@ export default function ResultsPage({ runId }) {
             {naming == null
               ? <button type="button" onClick={() => setNaming(current.label ?? "")}>Rename</button>
               : <><input className="w-[200px] min-w-0" type="text" maxLength={60} value={naming} onChange={(e) => setNaming(e.target.value)} placeholder="e.g. 3x, last 12 months" aria-label="Name" /><button type="button" className={BTN_MAIN} onClick={saveName}>Save name</button><button type="button" onClick={() => setNaming(null)}>Cancel</button></>}
+            <select className="max-w-[220px]" value={vs} onChange={(e) => setVs(e.target.value)} aria-label="Compare with another saved run">
+              <option value="">Compare with...</option>
+              {saved.filter((r) => r.id !== key).map((r) => <option key={r.id} value={r.id}>{title(r)} ({dates(r)})</option>)}
+            </select>
             {confirm === "one"
               ? <><span className={NOTE}>Delete this result?</span><button type="button" className={BTN_DANGER} onClick={() => remove("one")}>Yes, delete</button><button type="button" onClick={() => setConfirm(null)}>Cancel</button></>
               : <button type="button" onClick={() => setConfirm("one")}>Delete</button>}
           </>}
         </PageHead>
+        {current && vs && saved.find((r) => r.id === vs) && (() => { const o = saved.find((r) => r.id === vs); return (
+          <div className={`${CARD} mb-4`}>
+            <div className="mb-2 flex items-center justify-between gap-2"><b className="text-sm">Side by side</b><button type="button" onClick={() => setVs("")}>Close</button></div>
+            <div className={TABLE_WRAP}><table className={TABLE}>
+              <thead><tr><th /><th className="n">{title(current)}</th><th className="n">{title(o)}</th></tr></thead>
+              <tbody>{compareRows(current, o).map(([k, a, b]) => <tr key={k}><td>{k}</td><td className="n">{a}</td><td className="n">{b}</td></tr>)}</tbody>
+            </table></div>
+          </div>); })()}
         {error && <div className={`${CARD} ${ERROR}`} role="alert">{error}</div>}
         {!loaded && !error && <div className={`${CARD} text-sm text-muted`}>{key ? "Loading..." : "No results yet. Run a backtest to see one here."}</div>}
         {loaded && <div className={STACK}><ReplayView key={key} result={loaded.result} title={loaded.title} blurb={loaded.blurb} params={loaded.params} fileName={`trades_${key.replace("sample:", "")}.csv`} /></div>}

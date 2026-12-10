@@ -54,7 +54,14 @@ class TestMatch(Base):
             if body["strategy"] == "results_gap":
                 return result(days, [body["capital"], body["capital"] + 2_000], {"2026-11-12": [("A", 100.0)], "2026-11-13": [("B", 20.0)]})
             return result(days, [body["capital"]] * 2, {})
-        r = self.check("RESULTS_GAP", run)
+        seen = {}
+        def replay(runs, capital, lev, slip):                 # 2026-12-10: the account's strategies are replayed from ONE pot
+            seen.update(runs=sorted(runs), capital=capital)
+            return runs["results_gap"] | {"equity": [capital, capital + 2_000]}
+        with mock.patch("engine.shared_cash_backtest.replay", replay):
+            r = self.check("RESULTS_GAP", run)
+        self.assertEqual(seen["capital"], 100_000)
+        self.assertIn("results_gap", seen["runs"])
         self.assertEqual([(m["sym"], m["gap_pct"]) for m in r["matched"]], [("A", 1.0)])
         self.assertEqual([x["sym"] for x in r["only_paper"]], ["X"])
         self.assertEqual([x["sym"] for x in r["only_backtest"]], ["B"])
@@ -77,15 +84,23 @@ class TestMatch(Base):
         self.assertEqual([x["sym"] for x in r["oi_pending"]], ["BTC"])
         self.assertNotIn("BTC", " ".join(P.recent_differences(r, TODAY)))
 
-    def test_three_strategies_in_one_account_add_their_profits(self):
+    def test_three_strategies_share_one_pot(self):
         # results gap on the whole account, earnings drift on half (2026-11-22), momentum on 75% (2026-11-23): each adds its own profit
         from engine import momentum as MO
         self.account("RESULTS_GAP")
         runs = {"results_gap": result(["2026-11-24", "2026-11-25"], [100_000, 103_000], {}),
                 "earnings_drift": result(["2026-11-25"], [49_000], {}), "momentum_12_1": result(["2026-11-25"], [100_000 * MO.SHARE + 500], {})}
-        with sqlite3.connect(self.path) as con:                            # after momentum's first day (2026-11-23)
-            r = P.check_account(con, "RESULTS_GAP", date(2026, 11, 26), lambda body: runs[body["strategy"]])
-        self.assertEqual(r["expected"], {"2026-11-24": 100_000, "2026-11-25": 102_500})   # +3,000 - 1,000 + 500
+        asked = {}
+        def run(body):
+            asked[body["strategy"]] = body["capital"]
+            return runs[body["strategy"]]
+        pot = result(["2026-11-24", "2026-11-25"], [100_000, 102_500], {})
+        with mock.patch("engine.shared_cash_backtest.replay", lambda r, c, lev, slip: pot), sqlite3.connect(self.path) as con:
+            r = P.check_account(con, "RESULTS_GAP", date(2026, 11, 26), run)
+        from engine import shared_cash_backtest as SC
+        self.assertEqual(set(asked), {"results_gap", "earnings_drift", "momentum_12_1"})   # all three asked for every trade they want
+        self.assertTrue(all(c == SC.BIG for c in asked.values()))
+        self.assertEqual(r["expected"], {"2026-11-24": 100_000, "2026-11-25": 102_500})   # the one-pot curve
 
     def test_a_strategy_added_later_is_backtested_from_its_own_first_day(self):
         """2026-11-23: momentum joined RESULTS_GAP on 23 Nov, but was backtested from the account's 24 Oct start -- its October buys
@@ -178,3 +193,14 @@ class TestApi(unittest.TestCase):
             self.assertIn("too few", api.backtest_check("CRYPTO_DIP_REVERSAL", f)["note"])
             self.assertIsNone(api.backtest_check("OTHER", f))
             self.assertIsNone(api.backtest_check("CRYPTO_DIP_REVERSAL", Path(d) / "missing.json"))
+
+
+class TestApiRun(unittest.TestCase):
+    def test_signal_run_above_the_website_limit_is_checked_at_the_limit_then_run_big(self):
+        # 2026-12-10: the one-pot check asked validate() for Rs1e10 and got "capital must be between 10000 and 1000000000"
+        from engine import shared_cash_backtest as SC
+        api = mock.Mock()
+        api.validate.side_effect = lambda b: {"market": b["market"], "strategy": b["strategy"], "params": {"capital": b["capital"]}}
+        P._api_run(api, {"market": "equity", "strategy": "momentum_12_1", "capital": SC.BIG})
+        self.assertEqual(api.validate.call_args[0][0]["capital"], 1e9)
+        api.run_strategy.assert_called_once_with("equity", "momentum_12_1", {"capital": SC.BIG})

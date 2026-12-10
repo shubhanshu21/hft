@@ -150,6 +150,11 @@ class TestNeedsAttention(unittest.TestCase):
         self.assertEqual(A._recent_differ(vs, now), [{"sym": "KALYANKJIL", "day": "2026-11-13", "side": "only_backtest"}])
         self.assertEqual(A._recent_differ(None, now), [])
 
+    def test_expected_now_is_the_backtests_last_day(self):
+        self.assertEqual(A._expected_now({"expected": {"2026-12-08": 100_000, "2026-12-09": 101_234.567}}), {"day": "2026-12-09", "value": 101_234.57})
+        self.assertIsNone(A._expected_now(None))
+        self.assertIsNone(A._expected_now({"note": "started today"}))
+
     def test_overview_carries_them_per_account(self):
         def summary(aid):
             return fake_summary(aid) | ({"vs_backtest": {"only_paper": [], "only_backtest": [{"sym": "X", "day": "2026-10-28"}]}} if aid == "RESULTS_GAP" else {})

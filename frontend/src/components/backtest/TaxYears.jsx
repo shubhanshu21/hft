@@ -16,6 +16,7 @@ export default function TaxYears({ tax }) {
   const carried = (r) => Object.values(r.carried_losses ?? {}).reduce((a, b) => a + b, 0);
   return (
     <Panel title={`Income tax by year (${MODE[tax.mode] ?? tax.mode})`}>
+      <p className={`${NOTE_SM} sm:hidden`}>Wide table: swipe it sideways to see every column.</p>
       <div className={TABLE_WRAP}>
         <table className={TABLE}>
           <thead><tr><th>Year (Apr-Mar)</th>{cols.map(([k, l]) => <th key={k}>{l}</th>)}<th>Tax paid</th><th>of it interest</th><th>Losses carried on</th></tr></thead>

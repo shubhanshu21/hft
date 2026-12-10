@@ -377,6 +377,15 @@ def backtest_check(account: str, path=None) -> dict | None:
             "only_paper": r["only_paper"][-10:], "only_backtest": r["only_backtest"][-10:], "avg_fill_gap_pct": r.get("avg_fill_gap_pct")}
 
 
+def _expected_now(vs: dict | None) -> dict | None:
+    """The backtest's account value on its last checked day, for the Desk's paper-vs-backtest line (2026-12-10)."""
+    exp = (vs or {}).get("expected") or {}
+    if not exp:
+        return None
+    day = max(exp)
+    return {"day": day, "value": round(float(exp[day]), 2)}
+
+
 def _value_crypto(p: dict, live: dict) -> None:
     """An open crypto position in USD, profit in rupees at the USD/INR reference rate, 'if sold now'."""
     from engine.crypto_dip_reversal import fetch_live_prices
@@ -518,7 +527,7 @@ def overview(now: datetime | None = None, summary=None) -> dict:
                          "open_count": len(pos), "unpriced": sum(1 for p in pos if p.get("profit_now") is None),
                          "open": [{"symbol": p["symbol"], "profit_now": p.get("profit_now"), "move_pct": p.get("move_pct")} for p in pos],
                          "engine": s.get("engine") or {}, "market_open": tab.get("market_open"), "market_text": tab.get("market_text"),
-                         "differ": _recent_differ(s.get("vs_backtest"), now)})
+                         "differ": _recent_differ(s.get("vs_backtest"), now), "expected": _expected_now(s.get("vs_backtest"))})
         recent += [t | {"account": aid, "account_label": label} for t in (s.get("trades") or [])[:12]]
     ok = [a for a in accounts if "error" not in a]
     totals = {"start": round(sum(a["start"] for a in ok), 2), "value": round(sum(a["value"] for a in ok), 2),
@@ -684,6 +693,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, move_money(str(body.get("account") or ""), str(body.get("kind") or ""), body.get("amount"), body.get("note") or ""))
             except (ValueError, TimeoutError) as e:
                 return self._send(HTTPStatus.BAD_REQUEST, {"error": str(e)})
+        if urlparse(self.path).path.rstrip("/") == "/api/tax/settings":   # the Desk's income-tax settings (2026-12-10)
+            try:
+                body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 2000)) or b"{}")
+                from engine import tax_estimate as TE
+                TE.save_settings(body if isinstance(body, dict) else {})
+            except ValueError as e:
+                return self._send(HTTPStatus.BAD_REQUEST, {"error": str(e)})
+            return self._send(200, TE.estimate(TE.load_rows(), datetime.now(IST).date()))
         m = re.fullmatch(r"/api/backtests/([0-9a-f]{12})/label", urlparse(self.path).path.rstrip("/"))
         if m:
             run = load(m.group(1))

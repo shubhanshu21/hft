@@ -92,9 +92,16 @@ def oi_last_day(coin: str) -> str:
     return str(pd.read_csv(p, usecols=["create_time"])["create_time"].iloc[-1])[:10]
 
 
+def _api_run(api, body: dict) -> dict:
+    """The website backtest for one body. The one-pot signal run asks for Rs1e10 (shared_cash_backtest.BIG), above the website's
+    limit, so it is checked at the limit and then run with the real amount -- as combined_backtest does."""
+    v = api.validate(body | {"capital": min(float(body["capital"]), 1e9)})
+    return api.run_strategy(v["market"], v["strategy"], v["params"] | {"capital": float(body["capital"])})
+
+
 def check_account(con, account: str, today: date, run=None) -> dict:
     from engine import backtest_api as api
-    run = run or (lambda body: api.run_strategy(*(lambda v: (v["market"], v["strategy"], v["params"]))(api.validate(body))))
+    run = run or (lambda body: _api_run(api, body))
     row = con.execute("SELECT initial_capital, created_at FROM accounts WHERE account_id = ?", (account,)).fetchone()
     if not row:
         return {"account": account, "error": "no account yet"}
@@ -107,12 +114,15 @@ def check_account(con, account: str, today: date, run=None) -> dict:
         return {"account": account, "start": start, "note": "started today -- nothing to compare yet"}
     buys, curves = [], []
     from core.backtester import BacktestError
+    from engine import shared_cash_backtest as SC
+    many = len(bodies(account, capital)) > 1              # the equity account: its strategies share ONE pot (2026-12-10)
+    signal_runs = {}
     for body in bodies(account, capital):
         own = max(start, body.pop("live_from", start))
         if own >= str(today):                                            # joined today or later: nothing of it to compare yet
             continue
         try:
-            res = run(body | {"start": own, "end": str(today)})
+            res = run(body | {"start": own, "end": str(today)} | ({"capital": SC.BIG} if many else {}))
         except BacktestError as e:
             if "No trading days" in str(e):
                 if own > start:                                          # a strategy that joined only days ago
@@ -123,8 +133,16 @@ def check_account(con, account: str, today: date, run=None) -> dict:
             # 2026-11-19: MCX at 1x buys nothing since 24 Oct (Rs2.5L is below most lots) -- the backtest's answer is "no trades,
             # money unchanged", not an error; paper's own buys then show as differences
             res = {"days": [own, str(today)], "equity": [float(body["capital"])] * 2, "events": [[], []]}
+        if many:
+            signal_runs[body["strategy"]] = res
+            continue
         buys += backtest_buys(res)
         curves.append((float(body["capital"]), daily_equity(res)))
+    if signal_runs:                                                        # every wanted trade, replayed from the account's one pot
+        lev = next((b.get("exposure", 3.0) for b in bodies(account, capital) if b["strategy"] == "results_gap"), 3.0)
+        res = SC.replay(signal_runs, capital, lev, 5.0)
+        buys += backtest_buys(res)
+        curves.append((capital, daily_equity(res)))
     expected: dict[str, float] = {}
     for d in sorted({d for _, c in curves for d in c}):                     # each strategy's profit added to the account's money
         total = capital

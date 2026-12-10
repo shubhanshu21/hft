@@ -86,9 +86,13 @@ class TestPaperVsBacktest(Base):
             seen.append(body["capital"])
             eq = [100_000, 110_000, 121_000] if body["strategy"] == "results_gap" else [body["capital"]] * 3   # the swing sleeves flat
             return {"days": days, "equity": eq, "events": [[], [], []]}
-        with sqlite3.connect(self.path) as con:
+        pot = []
+        def replay(runs, capital, lev, slip):                              # one pot (2026-12-10): the replay gets the start money
+            pot.append(capital)
+            return runs["results_gap"]
+        with mock.patch("engine.shared_cash_backtest.replay", replay), sqlite3.connect(self.path) as con:
             r = P.check_account(con, "RESULTS_GAP", date(2026, 11, 18), run)
-        self.assertEqual(seen[0], 100_000.0)                               # not 1.5L from the first day
+        self.assertEqual(pot, [100_000.0])                                 # not 1.5L from the first day
         self.assertEqual(r["expected"]["2026-11-11"], 100_000)
         self.assertEqual(r["expected"]["2026-11-12"], 160_000)               # 110k + the 50k put in that day
         self.assertAlmostEqual(r["expected"]["2026-11-13"], 121_000 + 55_000)   # the 50k grew 10% with the account

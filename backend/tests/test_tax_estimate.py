@@ -58,3 +58,21 @@ class Reminder(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestWebsiteSettings(unittest.TestCase):
+    """2026-12-10: tax settings saved from the Desk override .env; bad values are refused and nothing is written."""
+    def test_saved_settings_win_over_env_and_bad_ones_are_refused(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict("os.environ", {"TAX_OTHER_INCOME": "500000", "TAX_CRYPTO_RULE": "", "TAX_SWING": ""}):
+            p = Path(d) / "tax_settings.json"
+            self.assertEqual(TE.settings(p), {"other_income": 500_000.0, "crypto": "business", "swing": "capital_gains"})
+            TE.save_settings({"other_income": "1200000", "crypto": "strict", "swing": "business"}, p)
+            self.assertEqual(TE.settings(p), {"other_income": 1_200_000.0, "crypto": "strict", "swing": "business"})
+            for bad in ({"other_income": -1, "crypto": "business", "swing": "business"}, {"crypto": "magic", "swing": "business"},
+                        {"other_income": "abc", "crypto": "business", "swing": "business"}):
+                with self.assertRaises(ValueError):
+                    TE.save_settings(bad, p)
+            self.assertEqual(TE.settings(p)["crypto"], "strict")

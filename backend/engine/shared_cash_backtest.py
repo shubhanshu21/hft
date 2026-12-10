@@ -125,8 +125,10 @@ def replay(results: dict[str, dict], capital: float, leverage: float = 3.0, slip
             for j, b in enumerate(bs):
                 if row[where[days[j]]] is None:
                     row[where[days[j]]] = b
-    parts = [{"strategy": n, "capital": round(capital), "profit": round(s["profit"]), "trades": s["trades"], "wins": int(s["wins"]),
-              "skipped_for_cash": s["skipped"], "max_drawdown_pct": None} for n, s in split.items()]
+    money = {"results_gap": f"{leverage:g}x the whole account", "earnings_drift": f"{drift_share:.0%} of booked money",
+             "momentum_12_1": f"{MOE.SHARE:.0%} of booked money"}             # the live shares, shown as words on the website
+    parts = [{"strategy": n, "capital": round(capital), "money": money.get(n), "profit": round(s["profit"]), "trades": s["trades"],
+              "wins": int(s["wins"]), "skipped_for_cash": s["skipped"], "max_drawdown_pct": None} for n, s in split.items()]
     skipped = sum(s["skipped"] for s in split.values())
     m = metrics(equity, capital, closed, len(cal), len(hold)) | {
         "note": f"One pot of Rs{capital:,.0f} shared by {', '.join(names)} in the live order (swing sales, drift buys, momentum buys, "

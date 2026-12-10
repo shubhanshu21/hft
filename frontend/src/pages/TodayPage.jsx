@@ -9,6 +9,7 @@ import Sparkline from "../components/ui/Sparkline.jsx";
 import PageHead from "../components/ui/PageHead.jsx";
 import Pane from "../components/ui/Pane.jsx";
 import Tile from "../components/ui/Tile.jsx";
+import TaxPane from "../components/desk/TaxPane.jsx";
 import { BLOTTER, CARD, ERROR, FLASH_ROW, NONE, TABLE_WRAP, led } from "../lib/ui.js";
 
 const P_NONE = `m-0 ${NONE}`;
@@ -83,6 +84,19 @@ export default function TodayPage() {
           value={<><span className={`mr-[7px] inline-block size-2 animate-[blink_1.6s_infinite] rounded-full align-middle motion-reduce:animate-none ${problems.length ? "bg-loss" : "bg-gain"}`} />{problems.length ? `${problems.length} down` : `${ok.length} / ${d.accounts.length} up`}</>} sub="checked every 15 min" />
       </section>
 
+      {ok.some((a) => a.expected) && (
+        <div className="mb-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-[10px] border border-line bg-white px-3.5 py-2.5 text-sm text-fg">
+          <b>Paper vs backtest:</b>
+          {ok.filter((a) => a.expected).map((a) => {
+            const gap = a.value - a.expected.value;
+            return (
+              <a key={a.id} className="inline-flex items-center gap-1.5 text-fg no-underline" href={`#/paper/${a.id}`} style={{ "--c": ACCOUNT_COLOR[a.id] }}>
+                <i className="size-2 rounded-full bg-(--c)" />{ACCOUNT_SHORT[a.id]}: paper {inr(a.value)} vs backtest {inr(a.expected.value)}
+                <span className={tone(gap)}>({signed(gap)})</span>
+              </a>);
+          })}
+          <small className="basis-full text-xs text-muted">backtest = the strategy's own backtest over the account's days, before tax, checked nightly</small>
+        </div>)}
       {attention.length > 0 && (
         <div className="mb-3.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 rounded-[10px] border border-[color-mix(in_srgb,#d97706_30%,#fff)] bg-[color-mix(in_srgb,#d97706_10%,#fff)] px-3.5 py-2.5 text-sm text-fg" role="status">
           <b>Paper vs backtest:</b>
@@ -142,16 +156,7 @@ export default function TodayPage() {
           </ul>
         </Pane>
 
-        {d.tax && <Pane icon="receipt" title="Income tax this year" meta={`${d.tax.fy} · both accounts as one person`} className="col-span-12">
-          <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2 text-sm">
-            <span>Tax so far <b className="text-lg">{inr(d.tax.tax_so_far)}</b></span>
-            <span>Intraday + crypto <b className={tone(d.tax.speculative)}>{inr(d.tax.speculative)}</b></span>
-            <span>Swing gains <b>{inr(d.tax.short_term + d.tax.long_term)}</b></span>
-            {Object.values(d.tax.carried_losses ?? {}).some((v) => v > 0) && <span>Losses to carry <b>{inr(Object.values(d.tax.carried_losses).reduce((a, b) => a + b, 0))}</b></span>}
-            {d.tax.next_due && <span>{d.tax.advance_tax_needed ? <>Pay by {d.tax.next_due.date}: <b>{inr(d.tax.next_due.amount)}</b> in all</> : "No advance tax needed yet (under Rs10,000)"}</span>}
-          </div>
-          <p className="mt-2 text-xs text-muted">Paper trades, as per Indian law: intraday and crypto profits and losses share one pot, swing gains are taxed apart. Other income {inr(d.tax.settings.other_income)} (TAX_OTHER_INCOME in .env). A Telegram reminder comes 1-3 days before each advance-tax date. Confirm with a CA.</p>
-        </Pane>}
+        {d.tax && <TaxPane tax={d.tax} />}
 
         <Pane icon="coins" title="Open positions" meta={`${positions.length} live · prices every minute`} className="col-span-8 max-[1280px]:col-span-12">
           {!positions.length ? <p className={P_NONE}>Nothing open. Each engine buys on its own signal; the schedule shows when each one looks next.</p> : (

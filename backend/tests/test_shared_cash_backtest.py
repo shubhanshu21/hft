@@ -35,6 +35,8 @@ class Replay(unittest.TestCase):
         self.assertEqual(sum(e["q"] * e["px"] for e in bought if e["strat"] == "earnings_drift"), 50_000)
         self.assertLessEqual(sum(e["q"] * e["px"] for e in bought), 100_000)
         self.assertGreater([p for p in out["parts"] if p["strategy"] == "momentum_12_1"][0]["skipped_for_cash"], 0)
+        self.assertEqual({p["strategy"]: p["money"] for p in out["parts"]},
+                         {"earnings_drift": "50% of booked money", "momentum_12_1": "75% of booked money"})   # shown on the website
 
     def test_results_gap_capped_by_pledge_margin(self):
         drift = res([[buy(s, 100.0) for s in "ABCDEFGHIJ"], [], []])

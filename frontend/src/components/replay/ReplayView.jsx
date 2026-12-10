@@ -87,18 +87,22 @@ export default function ReplayView({ result, title, blurb, params, live = false,
           <Panel title="Trades (click one to see it on the chart)"><TradeFeed result={result} upto={player.cur} onSelect={select} />{!live && <button type="button" className="mt-2.5 w-full" onClick={() => download(fileName, tradesCsv(result))}>Download all trades (CSV)</button>}</Panel>
         </aside>
       </div>
-      {!live && result.parts?.length > 1 && (
-        <Panel title="By strategy (each one's share of the money and what it made)">
+      {!live && result.parts?.length > 1 && (() => {
+        const dd = result.parts.some((x) => x.max_drawdown_pct != null), cash = result.parts.some((x) => x.skipped_for_cash != null);
+        return (
+        <Panel title={result.shared_cash ? "By strategy (one pot of money: each one's share and what it made)" : "By strategy (each one's share of the money and what it made)"}>
           <div className={TABLE_WRAP}><table className={TABLE}>
-            <thead><tr><th>Strategy</th><th className="n">Its money</th><th className="n">Profit</th><th className="n">Trades</th><th className="n">Won</th><th className="n">Worst fall on its own</th></tr></thead>
+            <thead><tr><th>Strategy</th><th className="n">Its money</th><th className="n">Profit</th><th className="n">Trades</th><th className="n">Won</th>
+              {cash && <th className="n">Skipped, no cash</th>}{dd && <th className="n">Worst fall on its own</th>}</tr></thead>
             <tbody>{result.parts.map((x) => (
-              <tr key={x.strategy}><td><b>{STRAT_NAME[x.strategy] ?? x.strategy}</b></td><td className="n">{inr(x.capital)}</td>
+              <tr key={x.strategy}><td><b>{STRAT_NAME[x.strategy] ?? x.strategy}</b></td><td className="n">{x.money ?? inr(x.capital)}</td>
                 <td className={`n ${tone(x.profit)}`}>{signed(x.profit)}</td><td className="n">{x.trades}</td>
-                <td className="n">{x.trades ? `${Math.round(x.wins / x.trades * 100)}%` : "-"}</td><td className="n">{x.max_drawdown_pct != null ? `${x.max_drawdown_pct}%` : "-"}</td></tr>))}
+                <td className="n">{x.trades ? `${Math.round(x.wins / x.trades * 100)}%` : "-"}</td>
+                {cash && <td className="n">{x.skipped_for_cash ?? "-"}</td>}{dd && <td className="n">{x.max_drawdown_pct != null ? `${x.max_drawdown_pct}%` : "-"}</td>}</tr>))}
             </tbody>
           </table></div>
-        </Panel>
-      )}
+        </Panel>);
+      })()}
       {!live && (
         <div className="grid items-start gap-[18px] [&_.panel]:overflow-x-auto @min-[1080px]/replay:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <div className={STACK}><YearTable result={result} start={start} />
