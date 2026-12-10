@@ -46,6 +46,41 @@ _CACHE_PATH = CACHE_DIR / "market_holidays.json"
 # never the reverse of trying to trade on a day that's actually closed).
 _RELEVANT_EXCHANGES = {"NSE", "CDS"}
 
+# A SPECIAL_TIMING day whose NSE session is shorter than this is Diwali's 1-hour evening Muhurat session: no normal morning, so the
+# engines treat it as a holiday (2026-12-10). Each one seen is appended here for the backtests, as the holiday list covers this year only.
+_SHORT_HOURS = 3
+_SHORT_PATH = CACHE_DIR / "nse_short_sessions.txt"
+
+
+def _short_sessions(data: list) -> set[date]:
+    out = set()
+    for e in data:
+        if not isinstance(e, dict) or e.get("holiday_type") != "SPECIAL_TIMING":
+            continue
+        for x in e.get("open_exchanges") or []:
+            try:
+                if x.get("exchange") == "NSE" and x["end_time"] - x["start_time"] < _SHORT_HOURS * 3600_000:
+                    out.add(date.fromisoformat(e["date"]))
+            except (KeyError, TypeError, ValueError):
+                continue
+    return out
+
+
+def short_sessions_seen() -> set[str]:
+    """Every short NSE session (Muhurat) the holiday list has ever shown, as 'YYYY-MM-DD'."""
+    try:
+        return {ln.strip() for ln in _SHORT_PATH.read_text().splitlines() if ln.strip()}
+    except OSError:
+        return set()
+
+
+def _remember(days: set[date]) -> None:
+    new = {str(d) for d in days} - short_sessions_seen()
+    if new:
+        _SHORT_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with open(_SHORT_PATH, "a") as f:
+            f.write("".join(f"{d}\n" for d in sorted(new)))
+
 
 def _fetch_from_upstox() -> list[dict] | None:
     try:
@@ -102,7 +137,12 @@ def get_trading_holidays(force_refresh: bool = False) -> set[date]:
             holidays.add(date.fromisoformat(entry["date"]))
         except (KeyError, ValueError):
             continue
-    return holidays
+    short = _short_sessions(cached["data"])
+    try:
+        _remember(short)
+    except OSError as e:
+        log.warning("Could not save short NSE sessions: %s", e)
+    return holidays | short
 
 
 def _load_cache() -> dict | None:

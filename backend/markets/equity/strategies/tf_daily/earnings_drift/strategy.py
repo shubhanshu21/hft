@@ -61,9 +61,26 @@ SPLIT_LOW, SPLIT_HIGH = 0.6, 1.7   # an overnight open/prev-close outside this i
 SLIP_BP = 5.0
 
 
+# Weekday Diwali (Muhurat) sessions before the engines started saving them: 1-hour evening sessions the archive keeps as a day
+# (2026-12-10). Later ones come from market_holidays.short_sessions_seen(), saved from Upstox's holiday list automatically.
+MUHURAT_WEEKDAYS = {"2022-10-24", "2024-11-01", "2025-10-21"}
+
+
+def weekday_off_days() -> set[str]:
+    from services.utils.market_holidays import short_sessions_seen
+    return MUHURAT_WEEKDAYS | short_sessions_seen()
+
+
+def off_day(d, weekday_off: set[str] | None = None) -> bool:
+    """A day the live engines never trade (Sat/Sun, weekday Muhurat): the backtest skips it and acts on the next normal day."""
+    d = pd.Timestamp(d)
+    return d.weekday() >= 5 or str(d.date()) in (weekday_off_days() if weekday_off is None else weekday_off)
+
+
 def load(symbols=None, since="2022-01-01") -> dict[str, pd.DataFrame]:
     """Daily open/high/low/close/traded value per stock (columns = symbols), history scaled for splits, bonuses and demergers."""
     o, h, l, c, v = {}, {}, {}, {}, {}
+    off = weekday_off_days()
     files = [DATA_DIR / f"{s}_daily.csv.gz" for s in symbols] if symbols else sorted(glob.glob(str(DATA_DIR / "*_daily.csv.gz")))
     for f in files:
         if not os.path.exists(f):
@@ -73,6 +90,7 @@ def load(symbols=None, since="2022-01-01") -> dict[str, pd.DataFrame]:
             continue
         x["d"] = pd.to_datetime(x["timestamp"].str[:10])
         x = x.drop_duplicates("d", keep="last").set_index("d").sort_index()
+        x = x[~x.index.map(lambda d: off_day(d, off))]
         r = x["open"] / x["close"].shift()
         adj = pd.Series(1.0, index=x.index)
         for i in np.where((r < SPLIT_LOW) | (r > SPLIT_HIGH))[0]:

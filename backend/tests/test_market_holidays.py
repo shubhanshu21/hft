@@ -118,3 +118,36 @@ class TestFailsSafe(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _special(day, hours):
+    start = int(datetime.fromisoformat(f"{day}T18:15:00+05:30").timestamp() * 1000)
+    return {"date": day, "holiday_type": "SPECIAL_TIMING", "closed_exchanges": [],
+            "open_exchanges": [{"exchange": "NSE", "start_time": start, "end_time": start + int(hours * 3600_000)}]}
+
+
+class TestShortSessions(Base):
+    """2026-12-10: Upstox lists a weekday Diwali (Muhurat) as SPECIAL_TIMING with a 1-hour evening NSE session, not as a holiday, so
+    the live engines would have run at 09:30 on a shut market with yesterday's prices. A short NSE session now counts as a holiday,
+    and each one seen is saved for the backtests (the holiday list only covers the current year)."""
+    def setUp(self):
+        super().setUp()
+        mock.patch.object(mh, "_SHORT_PATH", Path(self._tmp.name) / "short.txt").start()
+
+    def test_a_one_hour_nse_session_is_a_holiday_and_is_remembered(self):
+        self.write_cache([_special("2027-10-29", 1), _special("2027-02-01", 6.25)])     # Diwali; a full Budget-day session
+        self.assertEqual(mh.get_trading_holidays(), {date(2027, 10, 29)})
+        self.assertEqual(mh.short_sessions_seen(), {"2027-10-29"})
+        self.write_cache([])                                                           # next year's list no longer has it
+        mh.get_trading_holidays()
+        self.assertEqual(mh.short_sessions_seen(), {"2027-10-29"})
+
+    def test_nothing_saved_means_empty(self):
+        self.assertEqual(mh.short_sessions_seen(), set())
+
+    def test_the_backtest_skips_a_remembered_session(self):
+        from markets.equity.strategies.tf_daily.earnings_drift import strategy as ED
+        self.write_cache([_special("2027-10-29", 1)])
+        mh.get_trading_holidays()
+        self.assertTrue(ED.off_day("2027-10-29"))
+        self.assertFalse(ED.off_day("2027-10-28"))
