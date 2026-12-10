@@ -29,3 +29,17 @@ test("groups: live strategies, other saved runs, old examples (empty groups drop
   assert.deepEqual(g.map((x) => [x.label, x.items.length]), [["Live strategies", 2], ["Other saved runs", 1], ["Old examples", 1]]);
   assert.deepEqual(groupRuns([], []), []);
 });
+
+// 2026-12-10: the Backtest page brought back last time's "To" date (21 Nov) weeks later; it now opens at today unless a past year was picked.
+import { openDates } from "../src/lib/runs.js";
+
+test("Backtest form opens with To = today, keeps the From date", () => {
+  assert.deepEqual(openDates({ start: "2022-01-01", end: "2026-11-21", year: "custom" }, "2026-12-10"), { start: "2022-01-01", end: "2026-12-10" });
+  assert.deepEqual(openDates({ start: "2022-01-03", end: "2026-11-21", year: "since" }, "2026-12-10"), { start: "2022-01-03", end: "2026-12-10" });
+});
+
+test("a past full year stays as picked; last 12 months rolls forward; nothing saved = null", () => {
+  assert.deepEqual(openDates({ start: "2024-01-01", end: "2024-12-31", year: "2024" }, "2026-12-10"), { start: "2024-01-01", end: "2024-12-31" });
+  assert.deepEqual(openDates({ start: "2025-11-21", end: "2026-11-21", year: "12m" }, "2026-12-10"), { start: "2025-12-10", end: "2026-12-10" });
+  assert.equal(openDates(null, "2026-12-10"), null);
+});

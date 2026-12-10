@@ -11,8 +11,9 @@ const HINT = "mt-1 max-w-[110ch] text-xs leading-[1.45] text-muted";
 const HINT_P = "mt-1 max-w-[110ch] text-sm leading-[1.55] text-muted";
 const WARN = "mt-1 block rounded-lg bg-loss-bg px-3 py-2 text-sm leading-[1.45] text-loss";
 import { niceDate } from "../../lib/format.js";
+import { openDates } from "../../lib/runs.js";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => new Date().toLocaleDateString("en-CA");   // the browser's own date as YYYY-MM-DD (toISOString gave yesterday before 05:30 IST)
 const THIS_YEAR = new Date().getFullYear();
 const FIRST_YEAR = 2022;                    // the Year list starts here; each strategy's own data start is labelled (since)
 const YEARS = Array.from({ length: THIS_YEAR - FIRST_YEAR + 1 }, (_, i) => THIS_YEAR - i);
@@ -67,7 +68,7 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
   const since = strategy?.data?.from ?? (monthly ? "2023-01-01" : "2022-01-01");   // where this strategy's own data starts
   const [all, setAll] = useState(true);
   const [chosen, setChosen] = useState([]);
-  const [f, setF] = useState({ ...(saved?.start && saved?.end ? { start: saved.start, end: saved.end } : yearRange(THIS_YEAR)), capital: 100000, slippage_bp: 5, risk_pct: 2, max_positions: 3, leverage: 1, label: "", exposure: 1.5, tax: "business" });
+  const [f, setF] = useState({ ...(openDates(saved, today()) ?? yearRange(THIS_YEAR)), capital: 100000, slippage_bp: 5, risk_pct: 2, max_positions: 3, leverage: 1, label: "", exposure: 1.5, tax: "business" });
   const [year, setYear] = useState(saved?.year ?? String(THIS_YEAR));       // "custom" once the dates are edited by hand
 
   useEffect(() => { const o = strategies.filter((s) => s.market === market); setPicked((w) => { const ok = w.filter((n) => o.some((s) => s.name === n)); return ok.length ? ok : o[0] ? [o[0].name] : []; });
