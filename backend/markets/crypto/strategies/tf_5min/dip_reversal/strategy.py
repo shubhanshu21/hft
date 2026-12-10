@@ -16,8 +16,8 @@ Rule (5-minute finished candles, no indicator peeking at the still-forming candl
     at most MAX_CONCURRENT (5) positions open together across the 9 coins (shared margin pool, and crypto coins move together in a crash)
 Costs: Delta Exchange India taker fee 0.05% + 18% GST + slippage on entries, stops and the time exit; maker fee 0.02% + GST on the take-profit; a
 stop the candle OPENS beyond fills at that open, not the stop price; real funding (Binance daily sums, pro-rated by hours held -- a
-long position pays when funding is positive). Tax views: none / strict (31.2% of each winning trade) / business income (31.2% of each
-April-March year's net, losses carried 4 years; the default and the honest number to look at).
+long position pays when funding is positive). Results are before income tax; the website adds tax as per law (engine/backtest_tax.py,
+2026-12-10: the old flat-31.2% views here were removed).
 2026-10-21 production backtest (one shared capital pool, RISK_PCT=2%, Rs1L). Shipped rule (target 15%, stop 7%, 5 concurrent -- a joint
 sweep of target/stop/concurrency found this beat the original symmetric 7%/7%/3 rule in BOTH windows, not a single lucky cell: the whole
 wide-target/5-concurrent region of the grid did better): dev (2022-24) Rs2.30L business income (worst fall -28%), test (2025-26) Rs1.32L
@@ -61,7 +61,6 @@ from core.backtester import metrics
 
 DATA_DIR = ARCHIVE_ROOT / "crypto"
 _VOL_CACHE_FILE = CACHE_DIR / "crypto_vol_scale.json"
-TAX = 0.312
 COINS = ("BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "AVAX", "LTC", "TRX", "ZEC")  # 2026-11-20 ZEC added (user's yes): Rs1L 2022-01 ->
 # 2026-11-19 business income Rs14.3L -> Rs28.2L, dev 2022-24 x9.3 -> x12.4, test 2025-26 x3.5 -> x5.4, worst fall -65% -> -68%; still
 # Rs17.3L at 10bp a side. Watch: 65% of ZEC's own profit is 5 trades and its 2026 trades lost -0.25% each (2026 +77% -> +19%); picked by
@@ -134,28 +133,6 @@ def _read_5m(coin: str, usecols: list[str] | None = None) -> pd.DataFrame:
 
 def available() -> list[str]:
     return [c for c in COINS if (DATA_DIR / f"{c}_5m.csv").exists()]
-
-
-def business_tax(curve: pd.Series, capital: float, rate: float = TAX, carry_years: int = 4) -> tuple[pd.Series, float]:
-    """Tax on each April-March year's net profit (losses carried 4 years), paid at 31 March and on the last day. curve = pre-tax value."""
-    r = curve / curve.shift(1) - 1; r.iloc[0] = curve.iloc[0] / capital - 1
-    fy = [d.year + (1 if d.month >= 4 else 0) for d in curve.index]
-    A, start, out, carry, paid = capital, capital, [], [], 0.0
-    for k, (d, g) in enumerate(r.items()):
-        A *= 1 + g
-        if k == len(r) - 1 or fy[k + 1] != fy[k]:
-            profit = A - start
-            if profit > 0:
-                use = 0.0
-                for c in carry:
-                    take = min(c[1], profit - use); c[1] -= take; use += take
-                t = rate * (profit - use); A -= t; paid += t
-            elif profit < 0:
-                carry.append([fy[k], -profit])
-            carry = [c for c in carry if c[1] > 0 and fy[k] - c[0] < carry_years]
-            start = A
-        out.append(A)
-    return pd.Series(out, index=curve.index), paid
 
 
 def _funding(coin: str) -> pd.Series:
@@ -290,7 +267,7 @@ def oi_change_1h(coin: str, index: pd.DatetimeIndex) -> np.ndarray:
     return (s / s.shift(12) - 1).to_numpy()
 
 
-def web_backtest(capital: float, start: str, end: str, symbols: list[str] | None = None, leverage: float = 3.0, tax: str = "business",
+def web_backtest(capital: float, start: str, end: str, symbols: list[str] | None = None, leverage: float = 3.0,
                   risk_pct: float | None = None, progress=None, crowd_k: int | None = CROWD_K, oi_filter: bool = True, **kwargs) -> dict:
     base_risk = RISK_PCT if risk_pct is None else risk_pct   # the module default (8%, the user's choice), or a one-off for this run
     coins = [c.upper() for c in (symbols or list(COINS)) if c.upper() in COINS]
@@ -309,7 +286,7 @@ def web_backtest(capital: float, start: str, end: str, symbols: list[str] | None
         arr[c]["oi_ok"] = ~(np.nan_to_num(oi_change_1h(c, rng), nan=-np.inf) > OI_SKIP_RATIO * np.abs(pc)) if oi_filter else np.ones(len(rng), bool)
         arr[c]["mid20"] = d["bb_mid20"].to_numpy()
         arr[c]["fund"] = _funding(c)
-    n = len(rng); cap = float(capital); cap_strict = float(capital); open_pos: dict = {}; closed: list = []; daily_equity = {}; strict_equity = {}
+    n = len(rng); cap = float(capital); open_pos: dict = {}; closed: list = []; daily_equity = {}
     report_every = max(1, (n - 1) // 100)                      # ~100 updates total, not one call per 5-minute bar
     for i in range(n - 1):
         if progress is not None and i % report_every == 0:
@@ -337,8 +314,6 @@ def web_backtest(capital: float, start: str, end: str, symbols: list[str] | None
                 funding_cost = pos["size"] * f_rate * hours / 24
                 fee = pos["size"] * (TAKER + slip + exit_fee_pct) + funding_cost   # entry (always market) + this exit's own fee
                 net = gross - fee
-                r_trade = net / cap
-                cap_strict *= 1 + r_trade - (TAX * r_trade if r_trade > 0 else 0.0)   # strict: tax each winning trade, no loss offset
                 cap += net
                 closed.append({"symbol": c, "side": "LONG", "entry_time": str(pos["entry_time"]), "exit_time": str(dt), "entry_price": round(float(pos["entry"]), 6),
                                 "exit_price": round(float(px), 6), "qty": round(float(pos["size"] / pos["entry"]), 6), "pnl": round(float(net)), "gross_pnl": round(float(gross)),
@@ -356,32 +331,20 @@ def web_backtest(capital: float, start: str, end: str, symbols: list[str] | None
                     size = min(cap * risk_pct / STOPLOSS, cap * leverage) * crowd
                     open_pos[c] = {"entry": e, "sl": sl, "tp0": e * (1 + ROI), "size": size, "entry_idx": i + 1, "entry_time": rng[i + 1]}
         daily_equity[d_str] = cap
-        strict_equity[d_str] = cap_strict
     if progress is not None:
         progress(n - 1, n - 1)
-    s_pre = pd.Series(daily_equity); s_str = pd.Series(strict_equity)
-    s_pre.index = pd.to_datetime(s_pre.index); s_str.index = s_pre.index
-    s_pre = s_pre[~s_pre.index.duplicated(keep="last")]; s_str = s_str[~s_str.index.duplicated(keep="last")]
-    s_pre.iloc[-1] = cap; s_str.iloc[-1] = cap_strict
-    s_biz, _ = business_tax(s_pre, capital)
-    mode = {True: "strict", False: "none"}.get(tax, tax)
-    s_eq = {"none": s_pre, "strict": s_str, "business": s_biz}.get(mode, s_biz)
+    s_pre = pd.Series(daily_equity)
+    s_pre.index = pd.to_datetime(s_pre.index)
+    s_pre = s_pre[~s_pre.index.duplicated(keep="last")]
+    s_pre.iloc[-1] = cap
     days = list(daily_equity.keys())
     closed_formatted = [{"net": x["pnl"], "fees": x["fees"], "gross": x["gross_pnl"], "slip": 0.0,
                           "days": round((pd.Timestamp(x["exit_time"]) - pd.Timestamp(x["entry_time"])).total_seconds() / 86400, 2)} for x in closed]
-    m = metrics([round(v) for v in s_eq.values], capital, closed_formatted, round(len(days) * 250 / 365.25), 0)
-    tax_effect = (cap - capital) - (float(s_eq.iloc[-1]) - capital)
-    m["fees"] = round(m["fees"] + tax_effect)
-    m["closed_profit"] = round(float(s_eq.iloc[-1]) - capital)
-    m["open_profit"] = 0   # metrics() computed this from the pretax "closed" list vs the tax-adjusted equity curve, so it was
-                            # actually holding the tax effect again, not real unrealized P&L (which this path doesn't track per
-                            # open position) -- any position still open at the window's end is reported separately via "pos"
-    m["final_pretax"], m["final_business"], m["final_strict"] = round(cap), round(float(s_biz.iloc[-1])), round(float(s_str.iloc[-1]))
-    m["tax_mode"] = mode
+    m = metrics([round(v) for v in s_pre.values], capital, closed_formatted, round(len(days) * 250 / 365.25), 0)
+    m["open_profit"] = 0   # this path does not track open positions' unrealized P&L; any still open at the end is shown via "pos"
     win_rate = sum(1 for t in closed if t["won"]) / max(len(closed), 1)
     m["note"] = (f"5-min dip-reversal on {', '.join(coins)}: {base_risk:.0%} risk per trade, at most {leverage:g}x, up to {MAX_CONCURRENT} open "
-                 f"together. Real costs incl. funding. {len(closed):,} trades, {win_rate:.1%} won after costs. Before tax Rs{cap:,.0f}; "
-                 f"business income Rs{s_biz.iloc[-1]:,.0f}; strict tax Rs{s_str.iloc[-1]:,.0f}.")
+                 f"together. Real costs incl. funding. {len(closed):,} trades, {win_rate:.1%} won after costs. Before tax Rs{cap:,.0f}.")
 
     # Replay data for the results page: daily candles + buy/sell events + open-position tracking, one entry per day in `days`
     # (same shape commodity/trend_carry uses -- see components/replay/*.jsx).
@@ -422,7 +385,7 @@ def web_backtest(capital: float, start: str, end: str, symbols: list[str] | None
             events[i0].append({"t": "buy", "side": "long", "sym": c, "q": q, "px": e, "entry": e, "note": f"BUY {c} at {e}"})
             for di in range(i0, len(days)):
                 pos_by_day[di].append({"sym": c, "q": q, "e": e, "px": e, "start": i0, "stop": stop})
-    return {"metrics": m, "equity": [round(v) for v in s_eq.values], "days": days, "trades": closed,
+    return {"metrics": m, "equity": [round(v) for v in s_pre.values], "days": days, "trades": closed,
             "events": events, "pos": pos_by_day, "bars": bars, "overlays": {},
             "benchmark": btc_hold_benchmark(days, capital), "benchmark_label": "holding BTC", "unit": "coin"}
 

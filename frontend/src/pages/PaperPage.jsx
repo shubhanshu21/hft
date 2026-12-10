@@ -162,7 +162,7 @@ export default function PaperPage({ accountId }) {
             <details className={MORE}><summary className={MORE_SUM}>How this account trades</summary>
               <p className="mt-3 mb-1.5 text-sm leading-[1.55] text-fg-2">{ABOUT[d.account_id]}</p>
               <p className={NOTE_SM}>Practice money, live prices from {crypto ? "Delta Exchange India" : "Upstox"}. Open trades are valued every minute; the account changes only when a trade is sold.</p>
-              {acc.business_value != null && <p className={NOTE_SM}>If all sold now: {inr(acc.pretax_value)} before tax, {inr(acc.business_value)} as business income, {inr(acc.strict_value)} under the strict crypto rule.</p>}
+              {acc.pretax_value != null && <p className={NOTE_SM}>If all sold now: {inr(acc.pretax_value)} before income tax (this year's tax for you as one person is on the Desk).</p>}
               <ResetAccount accountId={d.account_id} startMoney={acc.initial_capital} onReset={(acct, typed) => resetPaper(acct, typed).then((r) => { setReloadKey((k) => k + 1); return r; })} />
             </details>
           </Pane>

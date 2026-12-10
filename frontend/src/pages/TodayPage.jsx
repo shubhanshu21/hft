@@ -142,6 +142,17 @@ export default function TodayPage() {
           </ul>
         </Pane>
 
+        {d.tax && <Pane icon="receipt" title="Income tax this year" meta={`${d.tax.fy} · both accounts as one person`} className="col-span-12">
+          <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2 text-sm">
+            <span>Tax so far <b className="text-lg">{inr(d.tax.tax_so_far)}</b></span>
+            <span>Intraday + crypto <b className={tone(d.tax.speculative)}>{inr(d.tax.speculative)}</b></span>
+            <span>Swing gains <b>{inr(d.tax.short_term + d.tax.long_term)}</b></span>
+            {Object.values(d.tax.carried_losses ?? {}).some((v) => v > 0) && <span>Losses to carry <b>{inr(Object.values(d.tax.carried_losses).reduce((a, b) => a + b, 0))}</b></span>}
+            {d.tax.next_due && <span>{d.tax.advance_tax_needed ? <>Pay by {d.tax.next_due.date}: <b>{inr(d.tax.next_due.amount)}</b> in all</> : "No advance tax needed yet (under Rs10,000)"}</span>}
+          </div>
+          <p className="mt-2 text-xs text-muted">Paper trades, as per Indian law: intraday and crypto profits and losses share one pot, swing gains are taxed apart. Other income {inr(d.tax.settings.other_income)} (TAX_OTHER_INCOME in .env). A Telegram reminder comes 1-3 days before each advance-tax date. Confirm with a CA.</p>
+        </Pane>}
+
         <Pane icon="coins" title="Open positions" meta={`${positions.length} live · prices every minute`} className="col-span-8 max-[1280px]:col-span-12">
           {!positions.length ? <p className={P_NONE}>Nothing open. Each engine buys on its own signal; the schedule shows when each one looks next.</p> : (
             <div className={TABLE_WRAP}><table className={`${BLOTTER} max-sm:[&_td:first-child]:min-w-[7ch] max-sm:[&_td:first-child]:[overflow-wrap:anywhere] max-sm:[&_td:first-child]:whitespace-normal`}>

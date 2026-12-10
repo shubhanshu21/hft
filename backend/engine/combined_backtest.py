@@ -38,7 +38,22 @@ def validate(body: dict, validate_one) -> dict:
 
 
 def run(p: dict, run_one, progress=lambda i, n: None) -> dict:
-    """Run every part (`run_one` = backtest_api.run_strategy) and merge them. A part with no trade in the dates is flat money."""
+    """Run every part (`run_one` = backtest_api.run_strategy) and merge them. A part with no trade in the dates is flat money.
+    Default since 2026-12-10: ONE pot of money in the live order (engine/shared_cash_backtest.py); shared_cash=False = the old
+    separate-money sum."""
+    if p.get("shared_cash", True):
+        from engine import shared_cash_backtest as SC
+        results, k = {}, len(p["parts"])
+        for i, x in enumerate(p["parts"]):
+            try:
+                results[x["strategy"]] = run_one("equity", x["strategy"], x["params"] | {"capital": SC.BIG},
+                                                 lambda a, b, i=i: progress(i * b + a, k * b))
+            except BacktestError as e:
+                if "No trade in the chosen dates" not in str(e):
+                    raise
+        lev = next((x["params"].get("leverage", 3.0) for x in p["parts"] if x["strategy"] == "results_gap"), 3.0)
+        slip = next((x["params"].get("slippage_bp", 5.0) for x in p["parts"] if x["strategy"] != "results_gap"), 5.0)
+        return SC.replay(results, p["capital"], lev, slip)
     results, caps = {}, {}
     k = len(p["parts"])
     for i, x in enumerate(p["parts"]):

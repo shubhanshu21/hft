@@ -1,6 +1,8 @@
 """engine/combined_backtest.py -- several equity strategies backtested as ONE account (2026-12-10, user: "i should be able to select
 multiple strategy at a time to backtest" -> "One account, together"). Strategy backtests are faked here; no archive is read."""
 import unittest
+
+from engine import shared_cash_backtest as C_SC
 from unittest import mock
 
 from core.backtester import BacktestError
@@ -107,7 +109,7 @@ class TestRun(unittest.TestCase):
             seen.append((strategy, p["capital"]))
             return part(["2025-01-02"], [p["capital"]])
         with mock.patch.object(A, "run_strategy", side_effect=one):
-            r = C.run(spec["params"], A.run_strategy)
+            r = C.run(spec["params"] | {"shared_cash": False}, A.run_strategy)      # the old separate-money sum
         self.assertEqual(seen, [("results_gap", 100000.0), ("earnings_drift", 100000.0)])
         self.assertEqual(r["equity"], [100000])
 
@@ -117,8 +119,19 @@ class TestRun(unittest.TestCase):
             if strategy == "earnings_drift":
                 raise BacktestError("No trade in the chosen dates")
             return part(["2025-01-02", "2025-01-03"], [p["capital"], p["capital"] + 500])
-        r = C.run(spec["params"], one)
+        r = C.run(spec["params"] | {"shared_cash": False}, one)
         self.assertEqual(r["equity"], [100000, 100500])
+
+    def test_default_is_one_pot_from_signal_runs(self):
+        spec = A.validate(BODY | {"strategies": ["results_gap", "earnings_drift"]})
+        seen = []
+        def one(market, strategy, p, progress=None):
+            seen.append(p["capital"])
+            return {"days": ["2025-01-02"], "equity": [p["capital"]], "events": [[]], "bars": {}}
+        r = C.run(spec["params"], one)
+        self.assertEqual(seen, [C_SC.BIG, C_SC.BIG])                       # every wanted trade, then one shared account
+        self.assertTrue(r["shared_cash"])
+        self.assertEqual(r["equity"], [100000])
 
     def test_no_trade_anywhere_is_the_usual_message(self):
         spec = A.validate(BODY | {"strategies": ["results_gap", "earnings_drift"]})

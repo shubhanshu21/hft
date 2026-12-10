@@ -454,8 +454,6 @@ def paper_summary(account: str = "CRYPTO_DIP_REVERSAL") -> dict:
         acc["free_cash"] = round(acc["current_capital"] - acc["margin_used"], 2)
         if account in ("CRYPTO_CALM", "CRYPTO_DIP_REVERSAL"):
             open_pnl = sum(p.get("net_if_sold") or 0 for p in pos)
-            acc["business_value"] = round(acc["current_capital"] + open_pnl, 2)
-            acc["strict_value"] = round(acc["current_capital"] + open_pnl, 2)
             acc["pretax_value"] = round(acc["current_capital"] + open_pnl, 2)
     try:                                                          # engine alive? (same checks as the Telegram monitor)
         from engine.engine_monitor import engine_status
@@ -526,7 +524,12 @@ def overview(now: datetime | None = None, summary=None) -> dict:
     totals = {"start": round(sum(a["start"] for a in ok), 2), "value": round(sum(a["value"] for a in ok), 2),
               "today_pnl": round(sum(a["today_pnl"] for a in ok), 2), "open_count": sum(a["open_count"] for a in ok)}
     recent.sort(key=lambda t: str(t.get("exit_dt") or ""), reverse=True)
-    return {"as_of": now.isoformat(timespec="seconds"), "accounts": accounts, "totals": totals, "recent": recent[:12]}
+    try:                                                          # one person's income tax across both accounts (engine/tax_estimate.py)
+        from engine import tax_estimate as TE
+        tax = TE.estimate(TE.load_rows(), now.date())
+    except Exception:                                             # the Desk must never break on it
+        traceback.print_exc(); tax = None
+    return {"as_of": now.isoformat(timespec="seconds"), "accounts": accounts, "totals": totals, "recent": recent[:12], "tax": tax}
 
 
 def run_strategy(market: str, strategy: str, p: dict, progress=lambda i, n: None) -> dict:
@@ -538,7 +541,7 @@ def run_strategy(market: str, strategy: str, p: dict, progress=lambda i, n: None
     if market == "crypto":
         from markets.crypto.strategies.tf_5min.dip_reversal import strategy as dr
         try:
-            return dr.web_backtest(p["capital"], p["start"], p["end"], symbols=p.get("symbols"), leverage=p.get("leverage", 3.0), tax=p.get("tax", "business"),
+            return dr.web_backtest(p["capital"], p["start"], p["end"], symbols=p.get("symbols"), leverage=p.get("leverage", 3.0),
                                             risk_pct=(p["risk_pct"] / 100 if "risk_pct" in p else None), progress=progress)
         except ValueError as e:
             raise BacktestError(str(e))
@@ -572,8 +575,7 @@ def work(run: dict) -> None:
         p = run["params"]
         def progress(i, n):
             run["progress"] = round(i / n * 100)
-        crypto = run["market"] == "crypto"
-        run["result"] = run_strategy(run["market"], run["strategy"], p | {"tax": "none"} if crypto else p, progress)
+        run["result"] = run_strategy(run["market"], run["strategy"], p, progress)
         from engine import backtest_tax                                    # income tax as per law, after the pre-tax run
         backtest_tax.apply(run["result"], run["market"], run.get("strategies") or [run["strategy"]], p)
         try:                                                             # the strategy's own lines / RSI band / results days for the chart

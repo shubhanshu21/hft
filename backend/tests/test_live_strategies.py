@@ -42,15 +42,5 @@ class TestDipReversalRule(unittest.TestCase):
         self.assertEqual(DR.crowd_scale(3, k=4), 1.0)
 
 
-class TestBusinessTax(unittest.TestCase):
-    def test_profit_year_is_taxed_and_loss_is_carried_forward(self):
-        idx = pd.to_datetime(["2023-03-31", "2024-03-31", "2025-03-31"])
-        curve = pd.Series([80_000.0, 120_000.0, 120_000.0], index=idx)     # FY23 -20k, FY24 +40k
-        after, paid = DR.business_tax(curve, 100_000)
-        # FY24 profit 40k minus the 20k carried loss -> 20k taxed at 31.2%
-        self.assertAlmostEqual(paid, 0.312 * 20_000, places=2)
-        self.assertAlmostEqual(after.iloc[-1], 120_000 - 0.312 * 20_000, places=2)
-
-
 if __name__ == "__main__":
     unittest.main()
