@@ -108,3 +108,6 @@ Thumbs.db
 
 # graphify knowledge graph (local, rebuilt with `graphify update .`)
 graphify-out/
+
+# YouTube videos uploaded for the /watch plugin to read (large files, never committed)
+/videos/
