@@ -22,7 +22,7 @@ export const baseOptions = (c, height) => ({
   layout: { background: { color: c.panel }, textColor: c.fg, fontFamily: CHART_FAMILY, fontSize: 12, attributionLogo: false },
   grid: { vertLines: { color: withAlpha(c.muted, 0.08) }, horzLines: { color: withAlpha(c.muted, 0.12) } },
   crosshair: { mode: CrosshairMode.Normal },
-  rightPriceScale: { borderColor: c.line },
+  rightPriceScale: { borderColor: c.line, scaleMargins: { top: 0.08, bottom: 0.08 } },   // room so the last-value label never covers an edge tick
   timeScale: { borderColor: c.line, rightOffset: 0, timeVisible: false },
   handleScale: { axisPressedMouseMove: true },
 });

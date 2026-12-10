@@ -11,7 +11,7 @@ import Pane from "../components/ui/Pane.jsx";
 const AccountTowers = lazy(() => import("../components/three/AccountTowers.jsx"));   // three.js only loads here
 const webgl = () => { try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { return false; } };
 
-const WHAT = { CRYPTO_DIP_REVERSAL: "Perpetual futures", RESULTS_GAP: "NSE intraday + swing", EQUITY_BREAKOUT: "NSE swing breakouts" };
+const WHAT = { CRYPTO_DIP_REVERSAL: "Perpetual futures", RESULTS_GAP: "NSE intraday + swing" };
 const when = (s) => (s ? new Date(s).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "-");
 
 /** Desk (2026-10-29 layout redesign): a headline strip, then a dense grid -- value chart, allocation, open positions, engine schedule,
@@ -102,27 +102,6 @@ export default function TodayPage() {
           </div>
         </Pane>
 
-        <Pane title="Open positions" meta={`${positions.length} live · prices every minute`} className="g-pos">
-          {!positions.length ? <p className="none">Nothing open. Each engine buys on its own signal; the schedule shows when each one looks next.</p> : (
-            <div className="table-wrap"><table className="blotter">
-              <thead><tr><th>Symbol</th><th>Account</th><th className="n">Move</th><th className="n">Profit now</th></tr></thead>
-              <tbody>{positions.map((p) => (
-                <tr key={`${p.acct.id}-${p.symbol}-${flash}`} className="flash" onClick={() => { window.location.hash = `#/paper/${p.acct.id}`; }}>
-                  <td><b>{p.symbol}</b></td>
-                  <td><span className="tag" style={{ "--c": ACCOUNT_COLOR[p.acct.id] }}>{ACCOUNT_SHORT[p.acct.id]}</span></td>
-                  <td className={`n ${p.move_pct == null ? "" : tone(p.move_pct)}`}>{p.move_pct == null ? "-" : `${p.move_pct >= 0 ? "+" : ""}${p.move_pct.toFixed(2)}%`}</td>
-                  <td className={`n ${p.profit_now == null ? "" : tone(p.profit_now)}`}><b>{p.profit_now == null ? "no price" : signed(p.profit_now)}</b></td>
-                </tr>))}</tbody>
-            </table></div>)}
-        </Pane>
-
-        <Pane title="Engine schedule" meta="next check" className="g-sched">
-          <ul className="sched">{schedule.map(({ a, mins, label }) => (
-            <li key={a.id}><i className={`led ${statusTone(a.engine)}`} /><span>{ACCOUNT_SHORT[a.id]}<small>{WHAT[a.id]}</small></span>
-              <b>{label}<small>{untilText(mins)}</small></b></li>))}
-          </ul>
-        </Pane>
-
         <Pane title="Accounts" meta="click a row to open it" className="g-accts">
           <div className="table-wrap"><table className="blotter">
             <thead><tr><th>Account</th><th className="n">Value</th><th className="n">Since start</th><th className="n">Today</th><th className="n">Open</th><th>Market</th></tr></thead>
@@ -143,11 +122,32 @@ export default function TodayPage() {
           </table></div>
         </Pane>
 
+        <Pane title="Engine schedule" meta="next check" className="g-sched">
+          <ul className="sched">{schedule.map(({ a, mins, label }) => (
+            <li key={a.id}><i className={`led ${statusTone(a.engine)}`} /><span>{ACCOUNT_SHORT[a.id]}<small>{WHAT[a.id]}</small></span>
+              <b>{label}<small>{untilText(mins)}</small></b></li>))}
+          </ul>
+        </Pane>
+
+        <Pane title="Open positions" meta={`${positions.length} live · prices every minute`} className="g-pos">
+          {!positions.length ? <p className="none">Nothing open. Each engine buys on its own signal; the schedule shows when each one looks next.</p> : (
+            <div className="table-wrap"><table className="blotter">
+              <thead><tr><th>Symbol</th><th>Account</th><th className="n">Move</th><th className="n">Profit now</th></tr></thead>
+              <tbody>{positions.map((p) => (
+                <tr key={`${p.acct.id}-${p.symbol}-${flash}`} className="flash" onClick={() => { window.location.hash = `#/paper/${p.acct.id}`; }}>
+                  <td><b>{p.symbol}</b></td>
+                  <td><span className="tag" style={{ "--c": ACCOUNT_COLOR[p.acct.id] }}>{ACCOUNT_SHORT[p.acct.id]}</span></td>
+                  <td className={`n ${p.move_pct == null ? "" : tone(p.move_pct)}`}>{p.move_pct == null ? "-" : `${p.move_pct >= 0 ? "+" : ""}${p.move_pct.toFixed(2)}%`}</td>
+                  <td className={`n ${p.profit_now == null ? "" : tone(p.profit_now)}`}><b>{p.profit_now == null ? "no price" : signed(p.profit_now)}</b></td>
+                </tr>))}</tbody>
+            </table></div>)}
+        </Pane>
+
         <Pane title="Latest fills" meta="sold trades, all accounts" className="g-fills">
           {!d.recent.length ? <p className="none">No closed trades yet.</p> : (
             <ul className="fills">{d.recent.slice(0, 8).map((r, i) => (
               <li key={i}><span className="tag" style={{ "--c": ACCOUNT_COLOR[r.account] }}>{ACCOUNT_SHORT[r.account]}</span>
-                <span className="f-s">{r.symbol}<small>{when(r.exit_dt)} · {whyText(r.exit_reason)}</small></span>
+                <span className="f-s">{r.symbol}<small title={whyText(r.exit_reason)}>{when(r.exit_dt)} · {whyText(r.exit_reason)}</small></span>
                 <b className={tone(r.net_pnl ?? 0)}>{signed(r.net_pnl ?? 0)}</b></li>))}
             </ul>)}
         </Pane>

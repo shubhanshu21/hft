@@ -17,7 +17,7 @@ NOW = datetime(2026, 10, 29, 14, 0, tzinfo=A.IST)
 
 
 def setUpModule():
-    # the live .env sets breakout + momentum to close (EQUITY_BREAKOUT closed, 2026-11-23); these tests are about an open account
+    # every equity switch on, whatever the live .env says
     global _env
     from core import switches
     _env = mock.patch.dict(os.environ, {f"STRATEGY_{n}": "on" for n in switches.NAMES}); _env.start()
@@ -36,12 +36,25 @@ def fake_summary(aid):
                        "positions": [{"symbol": "ABC", "profit_now": 2000.0, "move_pct": 1.5}],
                        "trades": [{"symbol": "PPLPHARMA", "exit_dt": "2026-10-29T15:20:05+05:30", "net_pnl": 1500.0, "strategy": "results_gap"},
                                   {"symbol": "OLD", "exit_dt": "2026-10-28T15:20:05+05:30", "net_pnl": 15728.0, "strategy": "results_gap"}]}
-    if aid == "EQUITY_BREAKOUT":
-        return base | {"account": {"initial_capital": 250000.0, "current_capital": 250000.0},
-                       "positions": [{"symbol": "CRUDEOILM", "profit_now": None, "move_pct": None}],       # no live price: not counted, not a crash
-                       "trades": []}
     return base | {"account": {"initial_capital": 100000.0, "current_capital": 100000.0}, "positions": [], "trades": [],
                    "engine": {"ok": False, "text": "Crypto engine has not run for 40 min"}}
+
+
+def with_positions(aid, positions):
+    def summary(a):
+        s = fake_summary(a)
+        if a == aid:
+            s["positions"] = positions
+        return s
+    return summary
+
+
+OLDER = {"symbol": "OLDCO", "direction": "long", "entry_time": "2026-10-26T09:10:17+05:30", "units": 10,
+         "price_now": 9700.0, "prev_close": 9650.0, "profit_now": 1060.0, "move_pct": 1.1}      # a swing holding bought on 26 Oct
+
+
+def rg_of(o):
+    return next(a for a in o["accounts"] if a["id"] == "RESULTS_GAP")
 
 
 class TestOverview(unittest.TestCase):
@@ -50,63 +63,40 @@ class TestOverview(unittest.TestCase):
 
     def test_every_paper_account_in_order(self):
         self.assertEqual([a["id"] for a in self.o["accounts"]], [a for a, _ in A.PAPER_ACCOUNTS])
+        self.assertEqual([a for a, _ in A.PAPER_ACCOUNTS], ["CRYPTO_DIP_REVERSAL", "RESULTS_GAP"])    # breakout removed 2026-12-10
 
     def test_value_is_booked_plus_open_profit(self):
-        rg = next(a for a in self.o["accounts"] if a["id"] == "RESULTS_GAP")
-        self.assertEqual((rg["booked"], rg["open_pnl"], rg["value"]), (115728.0, 2000.0, 117728.0))
+        self.assertEqual((rg_of(self.o)["booked"], rg_of(self.o)["open_pnl"], rg_of(self.o)["value"]), (115728.0, 2000.0, 117728.0))
 
     def test_today_counts_only_trades_sold_today_plus_open_profit(self):
-        rg = next(a for a in self.o["accounts"] if a["id"] == "RESULTS_GAP")
-        self.assertEqual(rg["today_pnl"], 3500.0)                   # 1500 sold today + 2000 open; yesterday's 15,728 is not today
+        self.assertEqual(rg_of(self.o)["today_pnl"], 3500.0)       # 1500 sold today + 2000 open; yesterday's 15,728 is not today
 
     def test_unpriced_position_counts_as_zero(self):
-        mcx = next(a for a in self.o["accounts"] if a["id"] == "EQUITY_BREAKOUT")
-        self.assertEqual((mcx["open_pnl"], mcx["value"], mcx["open_count"], mcx["unpriced"]), (0.0, 250000.0, 1, 1))
+        o = A.overview(now=NOW, summary=with_positions("CRYPTO_DIP_REVERSAL", [{"symbol": "BTC", "profit_now": None, "move_pct": None}]))
+        c = next(a for a in o["accounts"] if a["id"] == "CRYPTO_DIP_REVERSAL")       # no live price: not counted, not a crash
+        self.assertEqual((c["open_pnl"], c["value"], c["open_count"], c["unpriced"]), (0.0, 100000.0, 1, 1))
 
     def test_totals(self):
-        self.assertEqual(self.o["totals"], {"start": 450000.0, "value": 467728.0, "today_pnl": 3500.0, "open_count": 2})   # 3 accounts since MCX left (2026-11-19)
+        self.assertEqual(self.o["totals"], {"start": 200000.0, "value": 217728.0, "today_pnl": 3500.0, "open_count": 1})
 
     def test_an_older_position_counts_only_todays_move(self):
-        """2026-10-30: 'today' used to add a position's whole profit since entry, so a crude lot bought on 26 Oct showed four days of gain
+        """2026-10-30: 'today' used to add a position's whole profit since entry, so a holding bought on 26 Oct showed four days of gain
         as today's. A position from before today now counts (price now - yesterday's close) x units; one opened today, its gain since entry."""
-        def summary(aid):
-            s = fake_summary(aid)
-            if aid == "EQUITY_BREAKOUT":
-                s["positions"] = [{"symbol": "CRUDEOILM", "direction": "long", "entry_time": "2026-10-26T09:10:17+05:30", "units": 10,
-                                   "price_now": 9700.0, "prev_close": 9650.0, "profit_now": 1060.0, "move_pct": 1.1}]
-            if aid == "RESULTS_GAP":
-                s["positions"] = [{"symbol": "ABC", "direction": "long", "entry_time": "2026-10-29T09:30:05+05:30", "units": 100,
-                                   "price_now": 120.0, "prev_close": 110.0, "profit_now": 2000.0, "move_pct": 1.5}]
-            return s
-        o = A.overview(now=NOW, summary=summary)
-        mcx = next(a for a in o["accounts"] if a["id"] == "EQUITY_BREAKOUT")
-        rg = next(a for a in o["accounts"] if a["id"] == "RESULTS_GAP")
-        self.assertEqual((mcx["open_pnl"], mcx["today_pnl"]), (1060.0, 500.0))      # (9700 - 9650) x 10, not the 1,060 since 26 Oct
-        self.assertEqual(rg["today_pnl"], 3500.0)                                   # bought today: 1500 sold + 2000 since entry
+        today = {"symbol": "ABC", "direction": "long", "entry_time": "2026-10-29T09:30:05+05:30", "units": 100,
+                 "price_now": 120.0, "prev_close": 110.0, "profit_now": 2000.0, "move_pct": 1.5}
+        o = A.overview(now=NOW, summary=with_positions("RESULTS_GAP", [today, OLDER]))
+        self.assertEqual((rg_of(o)["open_pnl"], rg_of(o)["today_pnl"]), (3060.0, 4000.0))   # 1500 sold + 2000 since entry + (9700-9650) x 10
         self.assertEqual(o["totals"]["today_pnl"], 4000.0)
 
     def test_older_position_without_yesterdays_close_counts_nothing_for_today(self):
-        def summary(aid):
-            s = fake_summary(aid)
-            if aid == "EQUITY_BREAKOUT":
-                s["positions"] = [{"symbol": "CRUDEOILM", "direction": "long", "entry_time": "2026-10-26T09:10:17+05:30", "units": 10,
-                                   "price_now": 9700.0, "prev_close": None, "profit_now": 1060.0, "move_pct": 1.1}]
-            return s
-        mcx = next(a for a in A.overview(now=NOW, summary=summary)["accounts"] if a["id"] == "EQUITY_BREAKOUT")
-        self.assertEqual(mcx["today_pnl"], 0.0)
+        o = A.overview(now=NOW, summary=with_positions("RESULTS_GAP", [OLDER | {"prev_close": None}]))
+        self.assertEqual(rg_of(o)["today_pnl"], 1500.0)             # only the trade sold today
 
     def test_no_trade_today_counts_nothing_for_today(self):
         """2026-12-06 (Sunday): Upstox's net_change still holds Friday's move, so the Desk showed 'today -Rs22' with NSE shut.
         A position whose last trade was before today (weekend, holiday, before 09:15) adds nothing to today."""
-        def summary(aid):
-            s = fake_summary(aid)
-            if aid == "EQUITY_BREAKOUT":
-                s["positions"] = [{"symbol": "CRUDEOILM", "direction": "long", "entry_time": "2026-10-26T09:10:17+05:30", "units": 10,
-                                   "price_now": 9700.0, "prev_close": 9650.0, "price_time": "2026-10-28T15:29:59+05:30",
-                                   "profit_now": 1060.0, "move_pct": 1.1}]
-            return s
-        mcx = next(a for a in A.overview(now=NOW, summary=summary)["accounts"] if a["id"] == "EQUITY_BREAKOUT")
-        self.assertEqual((mcx["open_pnl"], mcx["today_pnl"]), (1060.0, 0.0))
+        o = A.overview(now=NOW, summary=with_positions("RESULTS_GAP", [OLDER | {"price_time": "2026-10-28T15:29:59+05:30"}]))
+        self.assertEqual((rg_of(o)["open_pnl"], rg_of(o)["today_pnl"]), (1060.0, 1500.0))
 
     def test_engine_problem_is_passed_through(self):
         crypto = next(a for a in self.o["accounts"] if a["id"] == "CRYPTO_DIP_REVERSAL")
@@ -117,13 +107,12 @@ class TestOverview(unittest.TestCase):
 
     def test_one_broken_account_does_not_break_the_page(self):
         def flaky(aid):
-            if aid == "EQUITY_BREAKOUT":
+            if aid == "RESULTS_GAP":
                 raise OSError("db locked")
             return fake_summary(aid)
         o = A.overview(now=NOW, summary=flaky)
-        mcx = next(a for a in o["accounts"] if a["id"] == "EQUITY_BREAKOUT")
-        self.assertIn("unavailable", mcx["error"])
-        self.assertEqual(o["totals"]["value"], 217728.0)            # the other two still add up
+        self.assertIn("unavailable", rg_of(o)["error"])
+        self.assertEqual(o["totals"]["value"], 100000.0)            # the other one still adds up
 
 
 class TestLiveFlag(unittest.TestCase):

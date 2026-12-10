@@ -24,3 +24,12 @@ button.linkish:hover:not(:disabled){background:none;color:var(--accent-hover)}
 .preset-row{margin-bottom:14px}
 .fees-box b{color:var(--fg)}
 @media (max-width:600px){.form-grid:first-child{grid-template-columns:minmax(0,1fr)}}
+/* Strategy tick boxes (2026-12-10): one or more strategies, run as one account */
+.strat-pick{border:0;padding:0;margin:0;min-width:0}
+.strat-pick legend{font-size:.8125rem;color:var(--fg-2);font-weight:500;padding:0;margin-bottom:6px}
+.strat-pick .row-flex{gap:8px;flex-wrap:wrap}
+.strat-pick label.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer;font-size:.875rem;padding:8px 14px;min-height:40px}
+.strat-pick label.chip.on{border-color:var(--accent);background:var(--accent-bg)}
+.strat-pick label.chip:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.strat-pick input{accent-color:var(--accent);margin:0}
+.strat-pick .hint{margin-top:6px}

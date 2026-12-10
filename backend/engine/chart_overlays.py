@@ -4,7 +4,6 @@ event markers, computed from FULL history (a 200-day average needs 200 days befo
     overlays[symbol] = {"lines": [{"name", "values"}], "osc": {"name", "values", "levels"} | None, "markers": [{"i", "text"}]}
 
   trend_ema_cross     20 / 50 / 200-day EMAs (its entry: the 20 crossing above the 50, price above the 200)
-  breakout_pair       55-day high before each day (the d55 entry level) and the 50 / 200-day EMAs (its trend filters)
   rsi_range           20-day average (its exit) + RSI(14) band with 30 / 70 (its entry)
   earnings_drift      "R" on each quarterly results day (its entry is two days later)
 Other strategies get no overlays. Missing data simply leaves a symbol out.
@@ -40,17 +39,7 @@ def overlays(strategy: str, market: str, result: dict) -> dict:
     if not len(days) or not syms:
         return {}
     out = {}
-    if strategy == "breakout_pair":
-        from markets.equity.strategies.tf_daily.breakout_pair import strategy as BP
-        p = BP.load(syms)
-        for s in syms:
-            if s not in p["C"].columns:
-                continue
-            c, h = p["C"][s].dropna(), p["H"][s]
-            hi55 = h.shift(1).rolling(55).max()
-            out[s] = {"lines": [{"name": "55-day high", "values": _r(hi55.reindex(days))}, {"name": "EMA 50", "values": _r(_ema(c, 50).reindex(days))},
-                                {"name": "EMA 200", "values": _r(_ema(c, 200).reindex(days))}], "osc": None, "markers": []}
-    elif strategy == "trend_ema_cross":
+    if strategy == "trend_ema_cross":
         for s in syms:
             x = _closes_equity(s)
             if x is None:

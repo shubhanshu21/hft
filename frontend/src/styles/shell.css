@@ -69,7 +69,7 @@ kbd{font-family:var(--font-ui);font-size:.68rem;font-weight:700;border:1px solid
 .g-chart{grid-column:span 8}.g-alloc{grid-column:span 4}.g-pos{grid-column:span 8}.g-sched{grid-column:span 4}.g-accts{grid-column:span 8}.g-fills{grid-column:span 4}
 .g-chart .spark{width:100%}
 .donut{display:flex;align-items:center;gap:18px;margin:0}.donut svg{width:132px;height:132px;flex:none}
-.legend .lg-n{display:flex;flex-direction:column}.legend .lg-n small{color:var(--muted);font-weight:600;font-size:.72rem}
+.legend .lg-n{display:flex;flex-direction:column;margin-left:0;padding-left:0;color:var(--fg)}.legend .lg-n small{color:var(--muted);font-weight:600;font-size:.72rem}
 
 /* blotters (dense tables) */
 .blotter{width:100%;border-collapse:collapse;font-size:.84rem;font-variant-numeric:tabular-nums}
@@ -83,9 +83,9 @@ kbd{font-family:var(--font-ui);font-size:.68rem;font-weight:700;border:1px solid
 .sched li:first-child{border-top:0}.sched small{display:block;color:var(--muted);font-weight:600;font-size:.72rem}.sched span{font-weight:700;font-size:.86rem}
 .sched b{text-align:right;font-size:.86rem}.sched .led.good{animation:none}
 .fills{list-style:none;margin:0;padding:0}.fills li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
-.fills li:first-child{border-top:0}.f-s{font-weight:700;font-size:.86rem;min-width:0}.f-s small{display:block;color:var(--muted);font-weight:600;font-size:.72rem}
+.fills li:first-child{border-top:0}.f-s{font-weight:700;font-size:.86rem;min-width:0}.f-s small{display:block;color:var(--muted);font-weight:600;font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-@media (max-width:1280px){.g-chart,.g-pos,.g-accts{grid-column:span 12}.g-alloc,.g-sched,.g-fills{grid-column:span 6}.g-fills{grid-column:span 12}}
+@media (max-width:1280px){.desk-grid{grid-auto-flow:dense}.g-chart,.g-pos,.g-accts{grid-column:span 12}.g-alloc,.g-sched,.g-fills{grid-column:span 6}.g-fills{grid-column:span 12}}
 /* phones: long contract names (CRUDEOILM26NOVFUT) wrap so the money columns fit on screen (2026-10-30 QA) */
 @media (max-width:640px){.g-pos .blotter td:first-child{white-space:normal;overflow-wrap:anywhere;min-width:7ch}}
 @media (max-width:1100px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}.strip .lead{grid-column:1 / -1}.strip .cell + .cell{border-left:0}
@@ -144,7 +144,17 @@ kbd{font-family:var(--font-ui);font-size:.68rem;font-weight:700;border:1px solid
 @media (max-width:1100px){.research{grid-template-columns:minmax(0,1fr)}.research-list{position:static;max-height:none}.runs-pane .pane-b{max-height:300px}}
 .research-main .verdict .v-eyebrow{display:none}
 .research-main .kpis{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
-@media (min-width:1400px){.research-main .kpis{grid-template-columns:repeat(5,minmax(0,1fr))}}
+/* 2026-12-10 (user: "frontend is not looking clean"): lay the result out by the room it really has (window minus rail and saved list),
+   not by window width -- at 1440px the main column is ~830px, which clipped tables and squeezed the chart. */
+.research-main{container:rmain/inline-size}
+@container rmain (min-width:1000px){.research-main .kpis{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@container rmain (max-width:1080px){
+  .research-main .replay-grid,.research-main .analysis-grid,.research-main .metrics{grid-template-columns:minmax(0,1fr)}
+  .research-main .replay-side{position:static}
+  .research-main .replay-side .feed{max-height:420px}
+}
+.metric-grid .stat .v .up,.metric-grid .stat .v .down,.kpi-v{white-space:nowrap}
+.analysis-grid .panel{overflow-x:auto}
 
 /* Backtest builder: the form on the left, recent results + how it works on the right */
 .builder{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}

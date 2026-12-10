@@ -1,7 +1,13 @@
 /** The settings a run used, so a result is never read without them. */
 export default function SettingsChips({ params }) {
   if (!params) return null;
-  const items = params.market === "commodity" ? [                   // trend_carry: monthly ranking, exposure instead of risk per trade, MCX cost model
+  const inrText = (v) => `₹${Math.round(Number(v)).toLocaleString("en-IN")}`;
+  const items = params.parts?.length ? [                             // several strategies as one account (2026-12-10)
+    ["Start money", inrText(params.capital)],
+    ...params.parts.map((x) => [x.strategy, x.strategy === "results_gap" ? `${x.params.leverage}x of ${inrText(x.params.capital)} each morning`
+      : `${inrText(x.params.capital)}${x.params.slippage_bp != null ? `, ${x.params.slippage_bp} bp slippage` : ""}`]),
+    ["Together", "each strategy's profit added to one account; they do not compete for cash"],
+  ] : params.market === "commodity" ? [                   // trend_carry: monthly ranking, exposure instead of risk per trade, MCX cost model
     ["Start money", `₹${Number(params.capital).toLocaleString("en-IN")}`],
     ["Exposure", `${params.leverage}x the account`],
     ["Commodities", `${params.symbols?.length}: ${(params.symbols ?? []).join(", ")}`],
@@ -42,13 +48,6 @@ export default function SettingsChips({ params }) {
     ["Rebalance", "first trading day of each month"],
     ["Slippage", `${params.slippage_bp} bp`],
     ["Exits", "only when it leaves the top 20"],
-  ] : params.strategy === "breakout_pair" ? [                        // picks its own stocks; fixed holdings and exits
-    ["Start money", `₹${Number(params.capital).toLocaleString("en-IN")}`],
-    ["Risk per trade", `${params.risk_pct}%`],
-    ["Stocks", "the day's 200 most-traded NSE"],
-    ["Holdings", "up to 5 quiet-day + 3 55-day breakouts"],
-    ["Slippage", `${params.slippage_bp} bp`],
-    ["Exits", "2.5-ATR stop, 3.25-ATR trail, 20-day dead money"],
   ] : [
     ["Start money", `₹${Number(params.capital).toLocaleString("en-IN")}`],
     ["Risk per trade", `${params.risk_pct}%`],

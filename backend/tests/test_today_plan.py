@@ -24,22 +24,8 @@ class TestTodayPlan(unittest.TestCase):
     def plan(self, account):
         return " ".join(A.today_plan(account, NOW, state_dir=self.dir))
 
-    def test_breakout_weak_market_says_why_and_what_it_would_buy(self):
-        self.write("equity_breakout_state.json", day="2026-11-18", breadth=29.3, healthy=False, fresh=True, d55=["BEARDSELL"],
-                   nr7=[["MINDSPACE", 502.5]], dead=[])
-        t = self.plan("EQUITY_BREAKOUT")
-        self.assertIn("No new buys today: market health 29%", t)
-        self.assertIn("BEARDSELL (55-day high), MINDSPACE if it trades above Rs502.50", t)
-
-    def test_breakout_healthy_and_stale(self):
-        self.write("equity_breakout_state.json", day="2026-11-18", breadth=61.0, healthy=True, fresh=True, d55=["A"], nr7=[], dead=["OLD"])
-        t = self.plan("EQUITY_BREAKOUT")
-        self.assertIn("Buying today", t); self.assertIn("A (55-day high)", t); self.assertIn("20 trading days): OLD", t)
-        self.write("equity_breakout_state.json", day="2026-11-18", breadth=61.0, healthy=True, fresh=False, last_day="2026-11-16", d55=[], nr7=[])
-        self.assertIn("price data ends 2026-11-16", self.plan("EQUITY_BREAKOUT"))
-
     def test_nothing_from_today_shows_nothing(self):
-        self.write("equity_breakout_state.json", day="2026-11-17", breadth=29.3, healthy=False)
+        self.write("equity_breakout_state.json", day="2026-11-18", breadth=29.3, healthy=False)    # breakout removed 2026-12-10: ignored
         self.assertEqual(A.today_plan("EQUITY_BREAKOUT", NOW, state_dir=self.dir), [])
         self.assertEqual(A.today_plan("CRYPTO_DIP_REVERSAL", NOW, state_dir=self.dir), [])     # no file at all
 

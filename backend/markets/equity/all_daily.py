@@ -158,7 +158,6 @@ def main(argv=None) -> int:
         from engine.database import TradingDB
         db = TradingDB()
         held = [p["symbol"] for p in db.get_open_positions("RESULTS_GAP") if p.get("strategy") == "earnings_drift"]
-        held += [p["symbol"] for p in db.get_open_positions("EQUITY_BREAKOUT")]     # breakout_pair trails its stops on these daily bars
     except Exception:
         pass
     return run(a.max_minutes, extra=held)

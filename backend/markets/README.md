@@ -13,8 +13,8 @@
   free cash caps every buy), top 20 by 12-1 momentum refreshed the first session of each month at the open. Joint backtest
   Rs1L Jan 2023-Nov 2026: results gap 3x + drift Rs11.40L / -23% -> + momentum, sleeves growing with the account, Rs17.13L / -28%.
 - equity `earnings_drift` (swing, since 2026-10-29) in the SAME `RESULTS_GAP` account: Rs1L of its own money (+ its closed trades), up to 10 stocks, 1/10 each (5 x 1/5 until 2026-10-29), never more than the account's free cash; orders planned at 08:50, filled at the official open; results_gap sizes its 3x from the WHOLE account since 2026-11-20 (holdings pledged as margin at Upstox, capped by that margin; cash below half the margin costs 0.05%/day) -- before, sizing from free cash made 3x ~1.5x.
-- equity `breakout_pair` (swing, since 2026-11-17, re-added at the user's yes): its OWN account `EQUITY_BREAKOUT`, Rs1L, NR7 (5 stocks) + 55-day breakout (3 stocks), half the money each, 2% risk, trailing stop, healthy market only; re-test Oct 2022-Nov 2026 Rs1L -> Rs2.23L, worst -18%, every year +. **Since 2026-11-19 (user: "inside Breakout, 50/50") the breakout sleeves have 25% each and the other half is `momentum_12_1`.**
-- equity `momentum_12_1` (swing, since 2026-11-19, half of `EQUITY_BREAKOUT`): each month at the first session's open, the 20 stocks with the best 12-month return (skipping the latest month) among the 300 most-traded NSE stocks; kept while in the top 20, no stop, no market filter. Factor study of 12 signals (2023-24 / 2025-26, delivery costs): only 12-1 momentum survived. Rs1L alone Rs2.94L (2 Jan 2023 -> 18 Nov 2026), worst -39% (Jul 2024 -> Mar 2025), 2025 -7%; every neighbour and start month beat NIFTY. Breakout 50% + momentum 50%: Rs1L -> Rs2.49L, worst -26% (breakout alone Rs2.17L / -18%).
+- ~~equity `breakout_pair`~~ (swing, own account `EQUITY_BREAKOUT` 2026-11-17 -> closed 2026-11-23): REMOVED 2026-12-10 (user: "if we are not using it remove it"), code, engine and timer; git history has them. Re-test Oct 2022-Nov 2026 Rs1L -> Rs2.23L, worst -18%. Its DB rows deleted 2026-12-10 at the user's yes (backup in var/db/backups/).
+- equity `momentum_12_1` (swing, since 2026-11-19; half of `EQUITY_BREAKOUT` until 11-23, in `RESULTS_GAP` since 2026-11-22): each month at the first session's open, the 20 stocks with the best 12-month return (skipping the latest month) among the 300 most-traded NSE stocks; kept while in the top 20, no stop, no market filter. Factor study of 12 signals (2023-24 / 2025-26, delivery costs): only 12-1 momentum survived. Rs1L alone Rs2.94L (2 Jan 2023 -> 18 Nov 2026), worst -39% (Jul 2024 -> Mar 2025), 2025 -7%; every neighbour and start month beat NIFTY. Breakout 50% + momentum 50%: Rs1L -> Rs2.49L, worst -26% (breakout alone Rs2.17L / -18%).
 - equity results_gap -> earnings_drift keep (since 2026-11-18): at 15:20 one 1/10 slot of each results-gap stock is kept 40 trading days as an earnings_drift holding (Rs1L 2022-26: 2.10L -> 2.44L, worst -13%; hold 30-60 days all better, without the 3 best extra trades +6%, every leave-one-year-out +8..+17%).
 - equity `results_gap`: Rs1L, 1x notional (3x until 2026-11-05) (capped per stock at Upstox's MIS limit), every NSE stock with >= Rs10 cr median daily turnover over the previous 20 days (since 2026-10-29), buy 09:30 / sell 15:20 (with a 09:40 buy retry). **2026-11-05 re-test including the live trades (data to 2026-11-04): 3x Rs1L -> Rs4.02L, worst fall -38%, 2026 -20.5%; net per trade 2024 +1.61%, 2025 +1.13%, 2026 -0.06% (26 trades): no edge shown in 2026.** **2026-11-09: buys only stocks traded heavily for a year (median daily turnover over the previous 250 trading days >= Rs10 cr, >= 120 days of history): 1x Rs1L -> Rs2.11L, worst -7%, 2026 +17% (was Rs1.75L, -13%, -4%); the gain is all in 2025-26 (2022-24 Rs1.31L vs 1.42L) -- paper only, reviewed with the next 20 trades.**
 
@@ -25,7 +25,7 @@ DRYRUN_ACCOUNT), `engine/equity_swing.py`, `hft-dryrun.service`, `hft-equity-swi
 were kept because unrelated research code still needs them (not live strategies): `markets/equity/universe.py` (the NIFTY50 symbol
 list, used by `engine/research_data.py`'s equity-1m/delivery/events jobs) and `markets/currency/costs.py` (lot-size constants, used
 by `engine/live_dryrun.py`/`engine/live_trading.py`'s generic cost-calculation code, which is otherwise dead with nothing left to
-trade in those markets). What paper trading runs now: crypto (`dip_reversal`) and equity (`results_gap` + `earnings_drift`, `breakout_pair` + `momentum_12_1`).
+trade in those markets). What paper trading runs now: crypto (`dip_reversal`) and equity (`results_gap` + `earnings_drift` + `momentum_12_1`, one account).
 
 ```
 markets/
@@ -43,7 +43,7 @@ markets/
 ```
 
 Add a strategy: create `markets/<market>/strategies/tf_<timeframe>/<name>/strategy.py` with its own `backtest()`/`web_backtest()`,
-then wire it into its paper engine and `engine/backtest_api.py` `catalog()` (see `dip_reversal`/`results_gap`/`breakout_pair`). The old
+then wire it into its paper engine and `engine/backtest_api.py` `catalog()` (see `dip_reversal`/`results_gap`/`earnings_drift`). The old
 generic template/registry (`cli.py new-strategy`, `core/registry.py`, `core/scaffold.py`, the daily-bar `run_backtest`) was removed
 2026-11-10 (unused since the old runners went); git history has it. Names must be unique within a market, whatever the timeframe.
 A test (`tests/test_strategy_framework.py`) fails if a strategy sits in a folder that does not match its timeframe (`timeframe`, or

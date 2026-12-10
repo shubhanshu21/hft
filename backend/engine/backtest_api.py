@@ -79,18 +79,12 @@ def catalog() -> list[dict]:
     dip_reversal = {"market": "crypto", "name": "dip_reversal", "timeframe": "5 minutes", "supported": True, "symbols": dr.available(), "crypto": True, "scalp": True,
                      "default_symbols": list(dr.COINS), "summary": (dr.__doc__ or "").strip().split("\n")[0], "intraday": True, "default_risk_pct": dr.RISK_PCT * 100,
                      "exposure": 3.0, "exposure_min": 1.0, "exposure_max": 5.0, "default_capital": 100_000}
-    from markets.equity.strategies.tf_daily.breakout_pair import strategy as bp
-    breakout_pair = {"market": "equity", "name": "breakout_pair", "timeframe": "1 days", "supported": True, "symbols": [], "auto_universe": True,
-                     "summary": "equity / breakout_pair -- swing: half the money buys quiet-day (NR7) breakouts (up to 5), half 55-day-high breakouts "
-                                "(up to 3), from the day's 200 most-traded NSE stocks, only in a healthy market; trailing stop.",
-                     "intraday": False, "default_risk_pct": bp.RISK_PCT, "default_capital": 100_000,
-                     "data": {"text": "daily candles of every NSE stock (about 4,250), refreshed nightly", **ed.data_range()}}
     momentum_12_1 = {"market": "equity", "name": "momentum_12_1", "timeframe": "1 days", "supported": True, "symbols": [], "auto_universe": True,
                      "summary": "equity / momentum_12_1 -- swing: each month the 20 stocks with the best 12-month return (skipping the latest month) "
-                                "among the 300 most-traded NSE stocks; kept while in the top 20. Half the EQUITY_BREAKOUT account since 2026-11-19.",
+                                "among the 300 most-traded NSE stocks; kept while in the top 20. Part of the RESULTS_GAP account since 2026-11-22.",
                      "intraday": False, "default_risk_pct": 2, "default_capital": 100_000,
                      "data": {"text": "daily candles of every NSE stock (about 4,250), refreshed nightly; needs a year of history, so from 2023", **ed.data_range()}}
-    return [dip_reversal, results_gap, earnings_drift, breakout_pair, momentum_12_1]
+    return [dip_reversal, results_gap, earnings_drift, momentum_12_1]
 
 
 def save(run: dict) -> None:
@@ -122,6 +116,12 @@ def summaries() -> list[dict]:
 
 
 def validate(body: dict) -> dict:
+    picked = body.get("strategies")
+    if isinstance(picked, list) and len(set(map(str, picked))) > 1:   # several strategies as one account (2026-12-10)
+        from engine import combined_backtest as CB
+        return CB.validate(body, validate)
+    if isinstance(picked, list) and picked:
+        body = {k: v for k, v in body.items() if k != "strategies"} | {"strategy": str(picked[0])}
     market, name = str(body.get("market", "")), str(body.get("strategy", ""))
     known = {(r["market"], r["name"]): r for r in catalog()}
     if (market, name) not in known:
@@ -235,10 +235,8 @@ def _live_prices(keys: list[str]) -> dict:
     return prices
 
 
-PAPER_ACCOUNTS = [("CRYPTO_DIP_REVERSAL", "Crypto dip-reversal"), ("RESULTS_GAP", "Equity: results gap, drift, momentum"),
-                  ("EQUITY_BREAKOUT", "Equity breakout pair")]
-ACCOUNT_STRATEGIES = {"CRYPTO_DIP_REVERSAL": "dip_reversal", "RESULTS_GAP": "results_gap, earnings_drift, momentum_12_1",
-                      "EQUITY_BREAKOUT": "breakout_pair, momentum_12_1"}
+PAPER_ACCOUNTS = [("CRYPTO_DIP_REVERSAL", "Crypto dip-reversal"), ("RESULTS_GAP", "Equity: results gap, drift, momentum")]
+ACCOUNT_STRATEGIES = {"CRYPTO_DIP_REVERSAL": "dip_reversal", "RESULTS_GAP": "results_gap, earnings_drift, momentum_12_1"}
 LIVE_STRATEGIES = {n.strip() for v in ACCOUNT_STRATEGIES.values() for n in v.split(",")}      # RESULTS_GAP runs two (2026-10-29)
 
 
@@ -277,8 +275,8 @@ def _value_results_gap(p: dict, live: dict) -> None:
     p.pop("state", None)
     q = live.get(p.get("instrument_key")) or {}
     price = q.get("ltp")
-    size = (f"{int(p['qty'])} shares · momentum, kept while in the month's top 20 (bought {st.get('entry_date', '?')})" if mom
-            else f"{int(p['qty'])} shares · swing, sold after {ED.HOLD_DAYS} trading days (bought {st.get('entry_date', '?')})" if swing
+    size = (f"{int(p['qty'])} shares · kept while in the month's top 20" if mom          # the buy date is in the Since column (2026-12-10)
+            else f"{int(p['qty'])} shares · sold after {ED.HOLD_DAYS} trading days" if swing
             else f"{int(p['qty'])} shares · sold at 15:20 today")
     p.update(market="equity", lot_size=1, units=p["qty"], size_text=size, price_now=price, prev_close=q.get("prev_close"),
              price_source="live" if price else None, price_time=q.get("trade_time"), bid=q.get("bid"), ask=q.get("ask"),
@@ -289,28 +287,6 @@ def _value_results_gap(p: dict, live: dict) -> None:
     c = (ED.delivery_costs if swing else RG.costs)(p["entry_price"], price, int(p["qty"]))
     gross = (price - p["entry_price"]) * p["qty"]
     p.update(profit_now=round(gross, 2), net_if_sold=round(gross - c["total"], 2), fees_if_sold=c["total"], move_pct=round((price / p["entry_price"] - 1) * 100, 3))
-
-
-def _value_breakout(p: dict, live: dict) -> None:
-    """An open EQUITY_BREAKOUT position: delivery shares (the full cost is blocked), 'if sold now' with the strategy's own fees."""
-    from markets.equity.strategies.tf_daily.breakout_pair import strategy as BP
-    try:
-        st = json.loads(p.pop("state", None) or "{}")
-    except (ValueError, TypeError):
-        st = {}
-    q = live.get(p.pop("instrument_key", None)) or {}
-    price = q.get("ltp")
-    mom = st.get("sleeve") == "mom"
-    sleeve = {"nr7": "quiet-day breakout", "d55": "55-day high", "mom": "12-month momentum"}.get(st.get("sleeve"), "breakout")
-    tail = "kept while in the top 20, checked monthly" if mom else "trailing stop"
-    p.update(market="equity", lot_size=1, units=p["qty"], size_text=f"{int(p['qty'])} shares · {sleeve}, bought {st.get('entry_day', '?')}, {tail}",
-             price_now=price, prev_close=q.get("prev_close"), price_source="live" if price else None, price_time=q.get("trade_time"),
-             bid=q.get("bid"), ask=q.get("ask"), checked_at=datetime.now(IST).isoformat(timespec="seconds") if q else None,
-             margin_used=round(p["entry_price"] * p["qty"], 2), risk_to_stop=round(max(0.0, p["entry_price"] - (p.get("current_stop") or 0)) * p["qty"], 2))
-    if price is None:
-        p.update(profit_now=None, fees_if_sold=None, net_if_sold=None, move_pct=None); return
-    c = BP.costs(p["entry_price"], price, int(p["qty"]))
-    p.update(profit_now=c["gross"], net_if_sold=c["net"], fees_if_sold=c["total"], move_pct=round((price / p["entry_price"] - 1) * 100, 3))
 
 
 def _read_state(name: str, state_dir=None) -> dict:
@@ -330,32 +306,7 @@ def today_plan(account: str, now: datetime | None = None, state_dir=None) -> lis
     engines' own state files. [] when there is nothing from today (weekend, before the morning run)."""
     today = str((now or datetime.now(IST)).date())
     out: list[str] = []
-    if account == "EQUITY_BREAKOUT":
-        st = _read_state("equity_breakout_state.json", state_dir)
-        if st.get("day") != today:
-            return []
-        would = [f"{s} (55-day high)" for s in st.get("d55") or []] + [f"{s} if it trades above Rs{t:,.2f}" for s, t in st.get("nr7") or []]
-        if not st.get("fresh", True):
-            out.append(f"No new buys today: the price data ends {st.get('last_day')}, a day short. Stops are still watched.")
-        elif not st.get("healthy"):
-            out.append(f"No new buys today: {_health(st.get('breadth') or 0)}. Waiting for the market to recover; stops are still watched.")
-            if would:
-                out.append("In a healthy market it would have bought: " + ", ".join(would) + ".")
-        else:
-            out.append(f"Buying today ({_health(st.get('breadth') or 0)}): " + (", ".join(would) if would else "no stock gave a signal") + ".")
-        if st.get("dead"):
-            out.append("Selling at the open (still below the buy price after 20 trading days): " + ", ".join(st["dead"]) + ".")
-        for k in st.get("off") or []:
-            out.append(f"{k.capitalize()} is switched off (STRATEGY_{k.upper()}=off in backend/.env): no new {k} buys; its holdings still follow their rules.")
-        m = st.get("momentum") or {}
-        if m.get("due") and st.get("fresh", True):
-            out.append("Momentum (half the money): monthly refresh at the open -- the top 20 by 12-month return: "
-                       + (", ".join(m.get("targets") or []) or "none") + ". Holdings that dropped out are sold.")
-        elif m.get("topup"):
-            out.append("Momentum (half the money): buying the rest of this month's top 20 at the open as cash frees up: " + ", ".join(m["topup"]) + ".")
-        elif m:
-            out.append("Momentum (half the money): holding its top 20; the next refresh is the first session of next month.")
-    elif account == "RESULTS_GAP":
+    if account == "RESULTS_GAP":
         rg = _read_state("results_gap_state.json", state_dir)
         chk = rg.get("last_check") or {}
         if rg.get("entry_date") == today or rg.get("entered_on") == today:
@@ -451,10 +402,7 @@ def paper_summary(account: str = "CRYPTO_DIP_REVERSAL") -> dict:
         if account not in dict(PAPER_ACCOUNTS):
             account = "CRYPTO_DIP_REVERSAL"
         tabs = []
-        from core import switches
         for aid, label in PAPER_ACCOUNTS:
-            if aid != account and switches.account_closed(aid):          # a closed account: no tab (its page still opens)
-                continue
             r = con.execute("SELECT initial_capital, current_capital FROM accounts WHERE account_id = ?", (aid,)).fetchone()
             n = con.execute("SELECT COUNT(*) FROM positions WHERE account_id = ? AND status = 'OPEN'", (aid,)).fetchone()[0]
             if r:
@@ -472,7 +420,7 @@ def paper_summary(account: str = "CRYPTO_DIP_REVERSAL") -> dict:
     finally:
         con.close()
     live = {} if account in ("CRYPTO_CALM", "CRYPTO_DIP_REVERSAL") else _live_prices([p["instrument_key"] for p in pos if p.get("instrument_key")])   # crypto: Delta Exchange India prices
-    value = {"RESULTS_GAP": _value_results_gap, "EQUITY_BREAKOUT": _value_breakout, "CRYPTO_CALM": _value_crypto, "CRYPTO_DIP_REVERSAL": _value_crypto}[account]
+    value = {"RESULTS_GAP": _value_results_gap, "CRYPTO_CALM": _value_crypto, "CRYPTO_DIP_REVERSAL": _value_crypto}[account]
     for p in pos:
         value(p, live)
     if acc:
@@ -529,12 +477,8 @@ def overview(now: datetime | None = None, summary=None) -> dict:
     now = now or datetime.now(IST)
     summary = summary or paper_summary
     today = now.date().isoformat()
-    from core import switches
-    accounts, recent, closed = [], [], []
+    accounts, recent = [], []
     for aid, label in PAPER_ACCOUNTS:
-        if switches.account_closed(aid):                                # history only (2026-11-23): Ctrl+K still finds it
-            closed.append({"id": aid, "label": label, "strategy": ACCOUNT_STRATEGIES.get(aid, "")})
-            continue
         try:
             s = summary(aid)
         except Exception as e:                                     # a locked DB or a broker hiccup: show the account as unavailable
@@ -557,12 +501,15 @@ def overview(now: datetime | None = None, summary=None) -> dict:
     totals = {"start": round(sum(a["start"] for a in ok), 2), "value": round(sum(a["value"] for a in ok), 2),
               "today_pnl": round(sum(a["today_pnl"] for a in ok), 2), "open_count": sum(a["open_count"] for a in ok)}
     recent.sort(key=lambda t: str(t.get("exit_dt") or ""), reverse=True)
-    return {"as_of": now.isoformat(timespec="seconds"), "accounts": accounts, "closed": closed, "totals": totals, "recent": recent[:12]}
+    return {"as_of": now.isoformat(timespec="seconds"), "accounts": accounts, "totals": totals, "recent": recent[:12]}
 
 
 def run_strategy(market: str, strategy: str, p: dict, progress=lambda i, n: None) -> dict:
     """One backtest with validated params `p`, in the website's replay shape (days, equity, events, ...). Shared by the Backtest page
     (work) and the nightly paper-vs-backtest check (engine/paper_vs_backtest.py). Raises BacktestError."""
+    if p.get("parts"):                                 # several strategies as one account (engine/combined_backtest.py)
+        from engine import combined_backtest as CB
+        return CB.run(p, run_strategy, progress)
     if market == "crypto":
         from markets.crypto.strategies.tf_5min.dip_reversal import strategy as dr
         try:
@@ -582,16 +529,10 @@ def run_strategy(market: str, strategy: str, p: dict, progress=lambda i, n: None
             return ed.web_backtest(p["capital"], p["start"], p["end"], slippage_bp=p["slippage_bp"], progress=progress)
         except ValueError as e:
             raise BacktestError(str(e))
-    elif strategy == "momentum_12_1":                  # equity swing, half of EQUITY_BREAKOUT since 2026-11-19
+    elif strategy == "momentum_12_1":                  # equity swing, in RESULTS_GAP since 2026-11-22
         from markets.equity.strategies.tf_daily.momentum_12_1 import strategy as mo
         try:
             return mo.web_backtest(p["capital"], p["start"], p["end"], slippage_bp=p["slippage_bp"])
-        except ValueError as e:
-            raise BacktestError(str(e))
-    elif strategy == "breakout_pair":                  # equity swing, own account EQUITY_BREAKOUT (re-added 2026-11-17)
-        from markets.equity.strategies.tf_daily.breakout_pair import strategy as bp
-        try:
-            return bp.web_backtest(p["capital"], p["start"], p["end"], risk_pct=p["risk_pct"], slippage_bp=p["slippage_bp"])
         except ValueError as e:
             raise BacktestError(str(e))
     else:
@@ -610,7 +551,8 @@ def work(run: dict) -> None:
         try:                                                             # the strategy's own lines / RSI band / results days for the chart
             from engine.chart_overlays import overlays
             if run["market"] != "crypto":                             # calm_coins brings its own volatility band
-                run["result"]["overlays"] = overlays(run["strategy"], run["market"], run["result"])
+                run["result"]["overlays"] = {k: v for n in run.get("strategies") or [run["strategy"]]
+                                             for k, v in overlays(n, run["market"], run["result"]).items()}
         except Exception:
             traceback.print_exc()
         run["status"] = "done"

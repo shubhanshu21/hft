@@ -46,12 +46,15 @@ class Base(unittest.TestCase):
 
 class TestMatch(Base):
     def test_matched_missed_and_extra(self):
-        self.account("EQUITY_BREAKOUT")
-        self.buy("EQUITY_BREAKOUT", "A", "2026-11-12", 101.0)
-        self.buy("EQUITY_BREAKOUT", "X", "2026-11-13", 50.0)
-        bt = result(["2026-11-12", "2026-11-13"], [50_000, 52_000], {"2026-11-12": [("A", 100.0)], "2026-11-13": [("B", 20.0)]})
-        none = result(["2026-11-12", "2026-11-13"], [50_000, 50_000], {})    # the momentum half (since 2026-11-19) bought nothing here
-        r = self.check("EQUITY_BREAKOUT", lambda body: bt if body["strategy"] == "breakout_pair" else none)
+        self.account("RESULTS_GAP")
+        self.buy("RESULTS_GAP", "A", "2026-11-12", 101.0)
+        self.buy("RESULTS_GAP", "X", "2026-11-13", 50.0)
+        days = ["2026-11-12", "2026-11-13"]
+        def run(body):                                    # results gap made Rs2,000 and bought A, B; earnings drift bought nothing here
+            if body["strategy"] == "results_gap":
+                return result(days, [body["capital"], body["capital"] + 2_000], {"2026-11-12": [("A", 100.0)], "2026-11-13": [("B", 20.0)]})
+            return result(days, [body["capital"]] * 2, {})
+        r = self.check("RESULTS_GAP", run)
         self.assertEqual([(m["sym"], m["gap_pct"]) for m in r["matched"]], [("A", 1.0)])
         self.assertEqual([x["sym"] for x in r["only_paper"]], ["X"])
         self.assertEqual([x["sym"] for x in r["only_backtest"]], ["B"])
@@ -108,31 +111,32 @@ class TestMatch(Base):
         self.assertTrue(all("live_from" not in b for b in sent))           # the website backtest gets only its own fields
 
     def test_new_account_and_live_settings(self):
-        self.account("EQUITY_BREAKOUT", created="2026-11-17T19:34:00+05:30")
+        self.account("RESULTS_GAP", created="2026-11-17T19:34:00+05:30")
         def too_soon(body):
             raise BacktestError("No trading days in the chosen dates")
-        self.assertIn("too few trading days", self.check("EQUITY_BREAKOUT", too_soon)["note"])
+        self.assertIn("too few trading days", self.check("RESULTS_GAP", too_soon)["note"])
         b = P.bodies("CRYPTO_DIP_REVERSAL", 100_000)[0]
         from engine import backtest_api as api
         self.assertEqual(api.validate(b | {"start": "2026-11-01", "end": "2026-11-18"})["params"]["tax"], "business")
-        for aid in ("RESULTS_GAP", "EQUITY_BREAKOUT"):           # every body passes the website's own validation
+        self.assertEqual(P.bodies("EQUITY_BREAKOUT", 100_000), [])   # breakout removed 2026-12-10
+        for aid in ("RESULTS_GAP", "CRYPTO_DIP_REVERSAL"):       # every body passes the website's own validation
             for body in P.bodies(aid, 100_000):
                 api.validate(body | {"start": "2026-11-01", "end": "2026-11-18"})
 
     def test_backtest_with_no_trade_is_flat_money_not_an_error(self):
         """2026-11-19 (seen on MCX at 1x, since removed): a backtest that made no trade crashed the nightly check instead of showing
         paper's own buys as differences."""
-        self.account("EQUITY_BREAKOUT")
-        self.buy("EQUITY_BREAKOUT", "SBIN", "2026-11-16", 1148.0)
+        self.account("RESULTS_GAP")
+        self.buy("RESULTS_GAP", "SBIN", "2026-11-16", 1148.0)
         def none(body):
             raise BacktestError("No trade in the chosen dates")
-        r = self.check("EQUITY_BREAKOUT", none)
+        r = self.check("RESULTS_GAP", none)
         self.assertEqual(r["expected"], {"2026-11-10": 100_000, "2026-11-18": 100_000})
         self.assertEqual([x["sym"] for x in r["only_paper"]], ["SBIN"])
         def other(body):
             raise BacktestError("something else broke")
         with self.assertRaises(BacktestError):
-            self.check("EQUITY_BREAKOUT", other)
+            self.check("RESULTS_GAP", other)
 
     def test_recent_differences_only(self):
         r = {"account": "X", "only_paper": [{"sym": "OLD", "day": "2026-10-30"}, {"sym": "NEW", "day": "2026-11-17"}],
@@ -168,9 +172,9 @@ class TestApi(unittest.TestCase):
             f.write_text(json.dumps({"as_of": "2026-11-18T06:40:00+05:30", "accounts": {
                 "RESULTS_GAP": {"start": "2026-10-24", "expected": {"2026-11-17": 101000.0}, "matched": [{}] * 5,
                                 "only_paper": [{"sym": "KANOHAR", "day": "2026-11-03"}], "only_backtest": [], "avg_fill_gap_pct": 0.0},
-                "EQUITY_BREAKOUT": {"note": "too few trading days yet to compare"}}}))
+                "CRYPTO_DIP_REVERSAL": {"note": "too few trading days yet to compare"}}}))
             r = api.backtest_check("RESULTS_GAP", f)
             self.assertEqual((r["matched"], r["only_paper"][0]["sym"], r["expected"]["2026-11-17"]), (5, "KANOHAR", 101000.0))
-            self.assertIn("too few", api.backtest_check("EQUITY_BREAKOUT", f)["note"])
-            self.assertIsNone(api.backtest_check("CRYPTO_DIP_REVERSAL", f))
+            self.assertIn("too few", api.backtest_check("CRYPTO_DIP_REVERSAL", f)["note"])
+            self.assertIsNone(api.backtest_check("OTHER", f))
             self.assertIsNone(api.backtest_check("CRYPTO_DIP_REVERSAL", Path(d) / "missing.json"))

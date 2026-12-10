@@ -8,7 +8,7 @@ accounts EQUITY_SWING/DRYRUN_ACCOUNT, engine/equity_swing.py, hft-dryrun.service
 history). The 5-minute scalpers (commodity, currency, equity) were deleted on 2026-10-10 after losing money once costs and real
 fills were counted, and MCX commodity trading was removed entirely on 2026-10-12, crypto and the gold_crude MCX strategy on
 2026-10-14 (MCX data is still downloaded: markets/commodity/data.py, engine/depth_recorder.py) -- see git history. What paper
-trading runs now: crypto (`dip_reversal`, CRYPTO_DIP_REVERSAL) and equity (RESULTS_GAP, EQUITY_BREAKOUT); MCX trend_carry was
+trading runs now: crypto (`dip_reversal`, CRYPTO_DIP_REVERSAL) and equity (RESULTS_GAP); MCX trend_carry was
 removed 2026-11-19 at the user's request (git history has it).
 
 Usage Examples:
@@ -105,7 +105,7 @@ def main():
     # Report Subcommand
     p_rep = subparsers.add_parser("report", help="View SQLite PnL & trade performance dashboard")
     p_rep.add_argument("--db", default=None, help="SQLite DB path")
-    p_rep.add_argument("--account", default="CRYPTO_DIP_REVERSAL", help="Account ID (CRYPTO_DIP_REVERSAL, RESULTS_GAP or EQUITY_BREAKOUT)")
+    p_rep.add_argument("--account", default="CRYPTO_DIP_REVERSAL", help="Account ID (CRYPTO_DIP_REVERSAL or RESULTS_GAP)")
     p_rep.set_defaults(func=cmd_report)
 
     # Reset DB Subcommand
@@ -125,7 +125,7 @@ def main():
     p_add.set_defaults(func=cmd_add_money)
 
     p_st = subparsers.add_parser("status", help="One-screen health check: engine status, P&L, open positions, token, last backup")
-    p_st.add_argument("--account", default="CRYPTO_DIP_REVERSAL", help="Account ID (CRYPTO_DIP_REVERSAL, RESULTS_GAP or EQUITY_BREAKOUT)")
+    p_st.add_argument("--account", default="CRYPTO_DIP_REVERSAL", help="Account ID (CRYPTO_DIP_REVERSAL or RESULTS_GAP)")
     p_st.set_defaults(func=cmd_status)
 
     p_rs = subparsers.add_parser("restore-db", help="Restore the paper-trading DB from a backup (daemon must be stopped)")

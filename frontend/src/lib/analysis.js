@@ -38,10 +38,10 @@ export function profitByStock(result) {
 /** Every round trip as CSV text (opens a spreadsheet cleanly). */
 export function tradesCsv(result) {
   const by = tradesBySymbol(result, result.days.length - 1);
-  const rows = [["symbol", "bought", "shares_bought", "buy_price", "added", "sold", "shares_sold", "sell_price", "days_held", "profit_after_fees", "fees", "why_it_ended"]];
+  const rows = [["symbol", "bought", "shares_bought", "buy_price", "added", "sold", "shares_sold", "sell_price", "days_held", "profit_after_fees", "fees", "why_it_ended", "strategy"]];
   for (const ts of Object.values(by)) for (const t of ts) {
     rows.push([t.sym, result.days[t.i0], t.qty ?? "", t.entry, (t.adds ?? []).map((a) => `${result.days[a.i]} ${a.q ?? ""}@${a.px}`).join(" "), t.i1 != null ? result.days[t.i1] : "open",
-               t.soldQty ?? "", t.exit ?? "", t.days ?? "", t.pnl != null ? Math.round(t.pnl) : "", t.fees != null ? Math.round(t.fees) : "", t.why ?? ""]);
+               t.soldQty ?? "", t.exit ?? "", t.days ?? "", t.pnl != null ? Math.round(t.pnl) : "", t.fees != null ? Math.round(t.fees) : "", t.why ?? "", t.strat ?? ""]);
   }
   rows.sort((a, b) => (a[1] < b[1] ? -1 : 1));
   return rows.map((r) => r.map((v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v)).join(",")).join("\n");

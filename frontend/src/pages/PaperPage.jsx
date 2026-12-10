@@ -13,17 +13,16 @@ import { ACCOUNT_COLOR, ACCOUNT_SHORT } from "../lib/overview.js";
 import { dayChange, dayKey, pnlByDay } from "../lib/pnl.js";
 import { filterRows, sortRows, totals } from "../lib/tableFilter.js";
 
-const STRATEGY_LABEL = { dip_reversal: "Crypto dip-reversal", results_gap: "Results-day gap-up", nr7_breakout: "Quiet-day breakout", d55_breakout: "55-day high", momentum_12_1: "12-month momentum", earnings_drift: "Earnings drift (swing)" };
+const STRATEGY_LABEL = { dip_reversal: "Crypto dip-reversal", results_gap: "Results-day gap-up", momentum_12_1: "12-month momentum", earnings_drift: "Earnings drift (swing)" };
 const ABOUT = {
   CRYPTO_DIP_REVERSAL: "Buys a sharp dip on 10 coins' perpetual futures, 5 seconds after every 5-minute candle closes -- but skips it when Binance open interest rose during the dip (new sellers piling in). Exits at +15%, -7%, the middle band or after 24 hours.",
   RESULTS_GAP: "Your one equity account: three strategies share it. Results gap (3x of the whole account, same day): at 09:30 it buys liquid stocks that opened 7%+ above the market after results and kept rising, and sells them at 15:20. Earnings drift (half the account): buys at the open stocks whose results jumped 4%+ vs the market on 2x volume, and sells them at the open 40 trading days later. Momentum (75% of the account, since 23 Nov 2026): on the first trading day of each month, the 20 stocks with the best 12-month return among the 300 most-traded, bought at the open and kept while they stay in the top 20. Swing holdings are cash only.",
-  EQUITY_BREAKOUT: "Closed on 23 Nov 2026 (one equity account now): everything was sold at that day's open and it buys nothing; this page is history only. It ran two swing strategies, half the money each (since 19 Nov 2026). Breakouts on the day's 200 most-traded NSE stocks, only while at least half of them are above their 50-day average: a quarter of the money buys quiet-day (NR7) breakouts when the price passes that day's high (up to 5 stocks), a quarter buys stocks that closed at a 55-day high, at the next open (up to 3); each has a trailing stop, and one still below its buy price after 20 trading days is sold. Momentum: on the first trading day of each month, the 20 stocks with the best 12-month return among the 300 most-traded, bought at the open and kept while they stay in the top 20.",
 };
 const when = (s) => (s ? new Date(s).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "-");
 const qtyFmt = (q) => (q == null ? "-" : Number(q).toLocaleString("en-IN", { maximumFractionDigits: 4 }));
 const pxFmt = (p) => (p == null ? "-" : Number(p).toFixed(Math.abs(p) < 10 ? 4 : 2));   // small coin prices (DOGE 0.09) need more decimals
-const ACCOUNTS = ["CRYPTO_DIP_REVERSAL", "RESULTS_GAP", "EQUITY_BREAKOUT"];
-const EQUITY = new Set(["RESULTS_GAP", "EQUITY_BREAKOUT"]);
+const ACCOUNTS = ["CRYPTO_DIP_REVERSAL", "RESULTS_GAP"];
+const EQUITY = new Set(["RESULTS_GAP"]);
 
 /** Accounts (2026-10-29 layout redesign): one paper account -- a headline strip, the value chart and the engine card side by side,
  *  then blotters of open positions and closed trades. Read-only, refreshed every minute; no real orders are ever placed. */
@@ -183,7 +182,7 @@ export default function PaperPage({ accountId }) {
                 <tr key={p.symbol} className="flash">
                   <td className="c-name"><b>{p.symbol}</b>{p.direction === "short" && <span className="side sell">SELL</span>}{chip(p.strategy)}<small>{p.size_text ?? qtyFmt(p.qty)}</small></td>
                   <td className="n" data-label="Bought at">{pxFmt(p.entry_price)}</td>
-                  <td className="n" data-label="Now"><b>{pxFmt(p.price_now)}</b>{p.bid != null && p.ask != null && <small>buyers {pxFmt(p.bid)} / sellers {pxFmt(p.ask)}</small>}</td>
+                  <td className="n" data-label="Now" title={p.bid != null && p.ask != null ? `buyers ${pxFmt(p.bid)} / sellers ${pxFmt(p.ask)}` : undefined}><b>{pxFmt(p.price_now)}</b></td>
                   <td className={`n ${p.move_pct == null ? "" : tone(p.move_pct)}`} data-label="Move">{p.move_pct == null ? "-" : `${p.move_pct >= 0 ? "+" : ""}${p.move_pct.toFixed(2)}%`}</td>
                   <td className="n" data-label="Profit now">{p.profit_now == null ? "-" : <span className={`pl ${tone(p.profit_now)}`}>{signed(p.profit_now)}</span>}</td>
                   <td className={`n ${p.net_if_sold == null ? "" : tone(p.net_if_sold)}`} data-label="If sold now">{p.net_if_sold == null ? "-" : signed(p.net_if_sold)}</td>

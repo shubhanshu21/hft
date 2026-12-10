@@ -13,13 +13,11 @@ with Upstox delivery costs, next-open fills, whole shares:
   Not proven: four years only (12-1 momentum needs a year of history, so from 2023), 2025 flat or negative in every version, and the
   archive holds today's listed stocks only (delisted names are missing -- small for the most-traded 300).
 
-Paper: since 2026-11-19 (user's choice "inside Breakout, 50/50") half of the EQUITY_BREAKOUT account (engine/equity_breakout.py): on the
-first trading session of each month it sells holdings that left the top 20 at the open and buys the new ones at the open, each 1/20 of
-its half; no stop, no time limit (a holding stays while it is in the top 20). In the same backtest window the account (breakout 50% +
-momentum 50%) made Rs1L -> Rs2.49L, worst fall -26% (breakout alone Rs2.17L / -18%). Live, a stock is held once per account: a top-20
-name that a breakout sleeve already holds is skipped and the next one taken.
-Since 2026-11-22 (user: "Drift grows + momentum 50/50") it runs in the ONE equity account RESULTS_GAP instead (engine/momentum.py):
-half the account's money (75% since 2026-11-23), next to earnings drift (half) and results gap (3x the whole account intraday). EQUITY_BREAKOUT is being closed.
+Paper: 2026-11-19 -> 11-23 half of the old EQUITY_BREAKOUT account (closed 2026-11-23; breakout_pair and its engine removed
+2026-12-10, git history has them). Since 2026-11-22 (user: "Drift grows + momentum 50/50") it runs in the ONE equity account
+RESULTS_GAP (engine/momentum.py): on the first trading session of each month it sells holdings that left the top 20 at the open and
+buys the new ones, each 1/20 of its share (75% of the account's money since 2026-11-23), next to earnings drift (half) and results gap
+(3x the whole account intraday); no stop, no time limit.
 """
 from __future__ import annotations
 
@@ -36,9 +34,9 @@ SLIP_BP = 5.0
 
 
 def load():
-    """The same split-adjusted daily panel the breakout engine loads (O/H/L/C/VAL, every NSE stock, nightly archive)."""
-    from markets.equity.strategies.tf_daily.breakout_pair import strategy as BP
-    return BP.load()
+    """The same split-adjusted daily panel earnings drift loads (O/H/L/C/VAL, every NSE stock, nightly archive)."""
+    from markets.equity.strategies.tf_daily.earnings_drift import strategy as ED
+    return ED.load()
 
 
 def scores(p: dict, universe: int = UNIVERSE) -> pd.DataFrame:

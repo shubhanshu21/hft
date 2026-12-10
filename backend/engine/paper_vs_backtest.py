@@ -46,11 +46,6 @@ def bodies(account: str, capital: float) -> list[dict]:
                  "live_from": "2026-10-29"},
                 {"market": "equity", "strategy": "momentum_12_1", "capital": capital * MOE.SHARE, "slippage_bp": 5,
                  "live_from": "2026-11-23"}]
-    if account == "EQUITY_BREAKOUT":                                     # since 2026-11-19: half breakout_pair, half momentum_12_1
-        from engine.equity_breakout import BREAKOUT_SHARE
-        return [{"market": "equity", "strategy": "breakout_pair", "capital": capital * BREAKOUT_SHARE, "risk_pct": 2, "slippage_bp": 5},
-                {"market": "equity", "strategy": "momentum_12_1", "capital": capital * (1 - BREAKOUT_SHARE), "slippage_bp": 5,
-                 "live_from": "2026-11-20"}]
     return []
 
 
@@ -168,10 +163,7 @@ def run_all(db_path=None, today: date | None = None, run=None, accounts=None) ->
     con = sqlite3.connect(str(db_path or TradingDB().db_path), timeout=30)
     try:
         out = {}
-        from core import switches
         for account, _ in (accounts or api.PAPER_ACCOUNTS):
-            if switches.account_closed(account):                       # closed: nothing trades there any more (2026-11-23)
-                continue
             try:
                 out[account] = check_account(con, account, today, run)
             except Exception as e:                                     # one account failing must not hide the others

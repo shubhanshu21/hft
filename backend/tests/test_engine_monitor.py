@@ -14,7 +14,7 @@ IST = M.IST
 
 
 def setUpModule():
-    # the live .env sets breakout + momentum to close (EQUITY_BREAKOUT closed, 2026-11-23); these tests are about an open account
+    # every equity switch on, whatever the live .env says
     global _env
     from core import switches
     _env = mock.patch.dict(os.environ, {f"STRATEGY_{n}": "on" for n in switches.NAMES}); _env.start()
@@ -29,16 +29,13 @@ MON_0910 = datetime(2026, 10, 26, 9, 10, 4, tzinfo=IST)
 
 MON_0930 = datetime(2026, 10, 26, 9, 30, 9, tzinfo=IST)
 MON_0940 = datetime(2026, 10, 26, 9, 40, 6, tzinfo=IST)     # the buy-retry slot added 2026-10-26
-ALL_TIMERS = ("hft-crypto-dip-reversal.timer", "hft-results-gap.timer", "hft-equity-breakout.timer")
+ALL_TIMERS = ("hft-crypto-dip-reversal.timer", "hft-results-gap.timer")
 
 
-def fake_sh(active=ALL_TIMERS, crypto=("success", None), mcx=("success", MON_0910), rg=("success", MON_0940), bo=("success", None)):
+def fake_sh(active=ALL_TIMERS, crypto=("success", None), mcx=("success", MON_0910), rg=("success", MON_0940)):
     def sh(*args):
         if args[0] == "is-active":
             return "active" if args[1] in active else "inactive"
-        if "breakout" in args[1]:                       # one long session: bo = (result, start time)
-            result, start = bo
-            return f"Result={result}\nExecMainStartTimestamp=@{int(start.timestamp()) if start else 0}"
         result, when = crypto if "crypto" in args[1] else rg if "results-gap" in args[1] else mcx
         return f"Result={result}\nExecMainExitTimestamp=@{int(when.timestamp()) if when else 0}"
     return sh
@@ -46,8 +43,6 @@ def fake_sh(active=ALL_TIMERS, crypto=("success", None), mcx=("success", MON_091
 
 class Base(unittest.TestCase):
     def setUp(self):
-        patcher = mock.patch.object(M, "_holidays", return_value=set())     # never fetch the NSE holiday list in tests
-        patcher.start(); self.addCleanup(patcher.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
         self.crypto = self.dir / "crypto_state.json"
@@ -80,7 +75,7 @@ class TestProblems(Base):
 
     def test_crypto_timer_off_and_failed_run(self):
         self.crypto_saved(MON_10)
-        p = self.check(MON_10, sh=fake_sh(active=("hft-results-gap.timer", "hft-equity-breakout.timer"), crypto=("exit-code", MON_10)))["problems"]
+        p = self.check(MON_10, sh=fake_sh(active=("hft-results-gap.timer",), crypto=("exit-code", MON_10)))["problems"]
         self.assertIn("crypto_timer", p)
         self.assertIn("crypto_failed", p)
 
@@ -184,7 +179,7 @@ class TestEngineStatus(Base):
     def test_crypto_stale_and_off(self):
         self.crypto_saved(MON_10 - timedelta(hours=1))
         self.assertFalse(M.engine_status("CRYPTO_DIP_REVERSAL", MON_10, sh=fake_sh(), crypto_state=self.crypto)["ok"])
-        off = M.engine_status("CRYPTO_DIP_REVERSAL", MON_10, sh=fake_sh(active=("hft-results-gap.timer", "hft-equity-breakout.timer")), crypto_state=self.crypto)
+        off = M.engine_status("CRYPTO_DIP_REVERSAL", MON_10, sh=fake_sh(active=("hft-results-gap.timer",)), crypto_state=self.crypto)
         self.assertFalse(off["ok"])
         self.assertIn("OFF", off["text"])
 
@@ -226,48 +221,13 @@ class TestResultsGapMonitor(Base):
         self.assertIn("rg_no_prices", self.check(datetime(2026, 10, 26, 9, 46, tzinfo=IST))["problems"])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
-MON_0908 = datetime(2026, 10, 26, 9, 8, 1, tzinfo=IST)
-FRI_0908 = datetime(2026, 10, 23, 9, 8, 1, tzinfo=IST)
-
-
-class TestEquityBreakout(Base):
-    def problems(self, now, **kw):
-        self.crypto_saved(now - timedelta(minutes=3))
-        return M.problems(now, sh=fake_sh(**kw), crypto_state=self.crypto, token_ok=lambda: True, journal=lambda cmd: "")
-
-    def test_session_started_today_is_fine(self):
-        self.assertFalse({k for k in self.problems(MON_10, bo=("success", MON_0908)) if k.startswith("bo_")})
-
-    def test_no_session_today_alerts_after_0925(self):
-        self.assertIn("bo_missed", self.problems(MON_10, bo=("success", FRI_0908)))
-        self.assertNotIn("bo_missed", self.problems(MON_0910, bo=("success", FRI_0908)))      # before 09:25: not yet
-
-    def test_holiday_and_never_run_are_not_misses(self):
-        with mock.patch.object(M, "_holidays", return_value={MON_10.date()}):
-            self.assertNotIn("bo_missed", self.problems(MON_10, bo=("success", FRI_0908)))
-        self.assertNotIn("bo_missed", self.problems(MON_10, bo=("success", None)))
-
-    def test_timer_off(self):
-        self.assertIn("bo_timer", self.problems(MON_10, active=[t for t in ALL_TIMERS if "breakout" not in t]))
-
-    def test_failed_session_today(self):
-        self.crypto_saved(MON_10)
-        out = M.problems(MON_10, sh=fake_sh(bo=("exit-code", MON_0908)), crypto_state=self.crypto, token_ok=lambda: True,
-                         journal=lambda cmd: "hft-equity-breakout.service: Failed with result 'exit-code'." if "hft-equity-breakout.service" in cmd else "")
-        self.assertIn("bo_failed", out)
-
-    def test_status_in_session_and_between(self):
-        sh = fake_sh(active=ALL_TIMERS + ("hft-equity-breakout.service",), bo=("success", MON_0908))
-        st = M.engine_status("EQUITY_BREAKOUT", MON_10, sh=sh)
-        self.assertTrue(st["ok"]); self.assertIn("In session since 09:08", st["text"])
-        st = M.engine_status("EQUITY_BREAKOUT", MON_10.replace(hour=16), sh=fake_sh(bo=("success", MON_0908)))
-        self.assertTrue(st["ok"]); self.assertIn("next at Tue 09:08", st["text"])
-        st = M.engine_status("EQUITY_BREAKOUT", MON_10, sh=fake_sh(bo=("success", FRI_0908)))
-        self.assertFalse(st["ok"]); self.assertIn("did not start", st["text"])
+class TestBreakoutRemoved(Base):
+    """2026-12-10 (user: "if we are not using it remove it"): the breakout engine is gone -- its stopped timer never alerts."""
+    def test_no_breakout_checks(self):
+        self.crypto_saved(MON_10 - timedelta(minutes=3))
+        found = M.problems(MON_10, sh=fake_sh(), crypto_state=self.crypto, token_ok=lambda: True, journal=lambda cmd: "")
+        self.assertEqual(found, {})
+        self.assertEqual(M.engine_status("EQUITY_BREAKOUT", MON_10, sh=fake_sh())["ok"], None)
 
 
 class TestSimpleFormat(unittest.TestCase):
@@ -275,5 +235,9 @@ class TestSimpleFormat(unittest.TestCase):
         t = M.alert_text("crypto_failed", "Crypto engine's last run FAILED (exit-code). Check: journalctl --user -u hft-crypto-dip-reversal.service -n 50")
         self.assertEqual(t, "⚠️ <b>PROBLEM · Crypto engine</b>\n\nCrypto engine's last run FAILED (exit-code).\n\n"
                             "Check: <code>journalctl --user -u hft-crypto-dip-reversal.service -n 50</code>")
-        self.assertIn("(still not fixed)", M.alert_text("bo_missed", "Breakout did not start.", again=True))
+        self.assertIn("(still not fixed)", M.alert_text("rg_missed", "Results gap did not run.", again=True))
         self.assertEqual(M.fixed_text("upstox_login"), "✅ <b>FIXED · Upstox login</b>\n\nThe problem is fixed: working normally again.")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -22,6 +22,13 @@ const FEES = {
 const STRATEGY_FEES = {
   earnings_drift: "Upstox delivery: brokerage up to Rs30 per order, STT 0.1% on the buy and the sale, stamp duty, exchange and SEBI charges, Rs20 DP charge on each sale, GST, plus the slippage you set.",
 };
+// The share of the money each strategy gets when several are tested as one account -- the live equity account's rule
+// (engine/combined_backtest.py): results gap a multiple of the whole account, drift half (all without momentum), momentum 75%.
+const SHARE_TEXT = {
+  results_gap: (p, x) => `results gap buys ${x}x the whole account each results morning`,
+  earnings_drift: (p) => `earnings drift gets ${p.includes("momentum_12_1") ? "half" : "all"} of it`,
+  momentum_12_1: () => "momentum 75%",
+};
 const MARKET_LABEL = { commodity: "Commodity (MCX futures)", crypto: "Crypto (Delta Exchange India futures)", equity: "Equity (NSE)" };
 
 export default function BacktestForm({ strategies, onSubmit, busy }) {
@@ -29,7 +36,12 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
   const saved = useMemo(loadSaved, []);
   const [market, setMarket] = useState(saved && markets.includes(saved.market) ? saved.market : markets[0] ?? "equity");
   const options = strategies.filter((s) => s.market === market);
-  const [name, setName] = useState(saved && options.some((s) => s.name === saved.strategy) ? saved.strategy : options[0]?.name ?? "");
+  // Several strategies can be ticked (2026-12-10): they run as ONE account, each with its live share of the money. `name` is the first
+  // ticked (catalog order), which drives the strategy-specific boxes exactly as a single run.
+  const [picked, setPicked] = useState(() => { const w = saved?.strategies ?? (saved?.strategy ? [saved.strategy] : []); const ok = w.filter((n) => options.some((s) => s.name === n)); return ok.length ? ok : options[0] ? [options[0].name] : []; });
+  const name = options.find((s) => picked.includes(s.name))?.name ?? options[0]?.name ?? "";
+  const many = picked.length > 1;
+  const pick = (n) => setPicked((w) => (w.includes(n) ? (w.length > 1 ? w.filter((x) => x !== n) : w) : options.map((s) => s.name).filter((x) => x === n || w.includes(x))));
   const strategy = options.find((s) => s.name === name) ?? options[0];
   useEffect(() => { if (strategy) setF((x) => ({ ...x, risk_pct: strategy.default_risk_pct ?? 2, exposure: strategy.exposure ?? 1, capital: strategy.default_capital ?? x.capital })); }, [strategy?.market, strategy?.name]);
   useEffect(() => {                                   // pre-tick the strategy's own list (what its paper trading uses) when it is narrower than the market
@@ -42,14 +54,14 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
   const crypto = !!strategy?.crypto;
   const gap = strategy?.name === "results_gap";      // equity intraday: its own 414-stock list, size 1-5x
   const scalp = !!strategy?.scalp;                   // a crypto scalper (dip_reversal): coins chosen, no leverage box (risk-based sizing, leverage barely matters)
-  const auto = !!strategy?.auto_universe;            // equity/breakout_pair: picks from the day's 200 most-traded NSE stocks itself, fixed 5 + 3 holdings
+  const auto = !!strategy?.auto_universe;            // equity swing (earnings_drift, momentum_12_1): picks its own stocks from the most-traded NSE stocks
   const since = strategy?.data?.from ?? (monthly ? "2023-01-01" : "2022-01-01");   // where this strategy's own data starts
   const [all, setAll] = useState(true);
   const [chosen, setChosen] = useState([]);
   const [f, setF] = useState({ ...(saved?.start && saved?.end ? { start: saved.start, end: saved.end } : yearRange(THIS_YEAR)), capital: 100000, slippage_bp: 5, risk_pct: 2, max_positions: 3, leverage: 1, label: "", exposure: 1.5, tax: "business" });
   const [year, setYear] = useState(saved?.year ?? String(THIS_YEAR));       // "custom" once the dates are edited by hand
 
-  useEffect(() => { const o = strategies.filter((s) => s.market === market); setName((n) => (o.some((s) => s.name === n) ? n : o[0]?.name ?? ""));
+  useEffect(() => { const o = strategies.filter((s) => s.market === market); setPicked((w) => { const ok = w.filter((n) => o.some((s) => s.name === n)); return ok.length ? ok : o[0] ? [o[0].name] : []; });
     setF((x) => ({ ...x, slippage_bp: market === "currency" ? 0 : 5 }));   // currency: costs include the real spread; futures margin is ~2-3%
   }, [market, strategies]);
 
@@ -61,9 +73,9 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
   const quick = (start, end, label) => { setYear(label); setF({ ...f, start, end }); };
   const submit = (e) => {
     e.preventDefault();
-    try { localStorage.setItem(SAVED_KEY, JSON.stringify({ market, strategy: name, start: f.start, end: f.end, year })); } catch { /* private window */ }
+    try { localStorage.setItem(SAVED_KEY, JSON.stringify({ market, strategy: name, strategies: picked, start: f.start, end: f.end, year })); } catch { /* private window */ }
     onSubmit({
-      market, strategy: name, symbols: all ? strategy.symbols : chosen,
+      market, strategy: name, ...(many ? { strategies: picked } : {}), symbols: all ? strategy.symbols : chosen,
       start: f.start, end: f.end, capital: +f.capital, slippage_bp: market === "currency" ? 0 : +f.slippage_bp, risk_pct: +f.risk_pct, max_positions: +f.max_positions,
       exposure: +f.exposure, tax: f.tax,
       label: f.label,   // exits, trailing stops and adding to winners are the strategy's own (the extra overrides were removed from the form)
@@ -78,12 +90,15 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
             <select id="market" value={market} onChange={(e) => setMarket(e.target.value)}>
               {markets.map((m) => <option key={m} value={m}>{MARKET_LABEL[m] ?? m}</option>)}
             </select></div>
-          <div className="field"><label htmlFor="strategy">Strategy</label>
-            <select id="strategy" value={name} onChange={(e) => setName(e.target.value)}>
-              {options.map((s) => <option key={s.name} value={s.name} disabled={!s.supported}>{s.name}{s.supported ? "" : ` (${s.timeframe}: not supported yet)`}</option>)}
-            </select>
-            {strategy?.data && <span className="hint">Data: {strategy.data.text}{strategy.data.from && `, ${niceDate(strategy.data.from)} to ${niceDate(strategy.data.to)}`}.</span>}
+          <fieldset className="field strat-pick"><legend>{options.length > 1 ? "Strategies (tick one or more)" : "Strategy"}</legend>
+            <div className="row-flex">{options.map((s) => (
+              <label key={s.name} className={`chip${picked.includes(s.name) ? " on" : ""}`}>
+                <input type="checkbox" checked={picked.includes(s.name)} disabled={!s.supported} onChange={() => pick(s.name)} /> {s.name}</label>))}
             </div>
+            {many ? <span className="hint">Tested as ONE account, like your live equity account: {picked.map((n) => SHARE_TEXT[n](picked, f.exposure)).join("; ")}.
+              Each strategy's profit is added to the account (they do not compete for cash on a busy day).</span>
+              : strategy?.data && <span className="hint">Data: {strategy.data.text}{strategy.data.from && `, ${niceDate(strategy.data.from)} to ${niceDate(strategy.data.to)}`}.</span>}
+          </fieldset>
         </div>
         <div className="form-grid when-grid">
           <div className="field"><label htmlFor="year">Year</label>
@@ -101,7 +116,7 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
             <button type="button" className={`chip${year === "since" ? " on" : ""}`} onClick={() => quick(since, today(), "since")}>Since {since.slice(0, 4)} (all)</button>
           </div></div>
         </div>
-        {strategy && (
+        {strategy && !many && (
           <details className="how">
             <summary>How {strategy.name} works</summary>
             {!monthly && !gap && !auto && !crypto && <p className="hint">{strategy.summary}</p>}
@@ -115,12 +130,10 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
             each way are always charged.</p>
         )}
         {auto && !gap && (
-          <p className="hint">This strategy chooses its own stocks: each day, the 200 most-traded NSE stocks of that day (about 4,250 checked, no fixed list).
+          <p className="hint">This strategy chooses its own stocks from the most-traded NSE stocks of each day (about 4,250 checked, no fixed list).
             {strategy.name === "earnings_drift"
-              ? " Swing, daily data: it buys a stock at the open two days after quarterly results that beat the market by more than 4% on double volume, up to 10 at a time (a tenth of the money each), and sells at the open after 40 trading days, with no stop. It buys only while half of those 200 stocks are above their 50-day average. Its paper trading shares the Rs1 lakh equity account with results_gap."
-              : strategy.name === "momentum_portfolio"
-              ? " It holds the 15 with the best 6-month return / volatility, bought at the first open of the test and re-ranked after each quarter end (a holding stays while in the top 30). Risk per trade does not apply."
-              : " Half the money buys quiet-day (NR7) breakouts, up to 5 stocks; half buys 55-day-high breakouts, up to 3 stocks. It buys only while at least half of those 200 stocks are above their 50-day average."}
+              ? " Swing, daily data: from the day's 200 most-traded, it buys a stock at the open two days after quarterly results that beat the market by more than 4% on double volume, up to 10 at a time (a tenth of the money each), and sells at the open after 40 trading days, with no stop. It buys only while half of those 200 stocks are above their 50-day average. Its paper trading shares the Rs1 lakh equity account with results_gap."
+              : " On the first trading day of each month it holds the 20 with the best 12-month return (skipping the latest month) among the 300 most-traded, a twentieth of the money each, kept while they stay in the top 20; no stop. Risk per trade does not apply."}
             {" "}Daily data starts January 2022, so the first signals are in late 2022.</p>
         )}
         {crypto && (
@@ -153,7 +166,7 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
         </div>
         <div className="form-grid">
           <div className="field"><label htmlFor="capital">Starting money (INR)</label><input id="capital" type="number" min="10000" max="1000000000" step="1" value={f.capital} onChange={set("capital")} /></div>
-          {market === "equity" && !gap && (
+          {market === "equity" && (!gap || many) && (
             <div className="field"><label htmlFor="slip">Slippage per side (basis points)</label><input id="slip" type="number" min="0" max="100" step="0.5" value={f.slippage_bp} onChange={set("slippage_bp")} />
               <span className="hint">5 bp = 0.05%, charged when buying and again when selling.</span></div>
           )}
@@ -202,7 +215,7 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
           {!auto && <div className="field"><label htmlFor="maxpos">Most holdings at once</label><input id="maxpos" type="number" min="1" max="10" value={f.max_positions} onChange={set("max_positions")} /></div>}
           </>)}
         </div>
-        <p className="fees-box"><b>Real costs on every trade</b> (they cannot be switched off): {STRATEGY_FEES[strategy?.name] ?? FEES[market] ?? "the strategy's own cost model."}</p>
+        <p className="fees-box"><b>Real costs on every trade</b> (they cannot be switched off): {many ? "each strategy's own Upstox costs (intraday for results gap, delivery for the swing ones) plus the slippage set above." : STRATEGY_FEES[strategy?.name] ?? FEES[market] ?? "the strategy's own cost model."}</p>
       </Panel>
 
       <div className="run-cta"><button className="main" type="submit" disabled={busy || !strategy?.supported}><Icon name="play" size={16} /> {busy ? "Running..." : "Run backtest"}</button><span className="note">Takes a few seconds to a minute; the result replays day by day.</span></div>

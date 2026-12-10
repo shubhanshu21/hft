@@ -64,6 +64,7 @@ class TestEquityMarginShown(unittest.TestCase):
         self.assertAlmostEqual(p["fees_if_sold"], delivery_costs(500.0, 510.0, 100)["total"], places=2)
         self.assertNotIn("15:20", p["size_text"])
         self.assertIn("top 20", p["size_text"])
+        self.assertEqual(p["size_text"], "100 shares · kept while in the month's top 20")   # 2026-12-10: short; the buy date is in Since
 
 
 if __name__ == "__main__":

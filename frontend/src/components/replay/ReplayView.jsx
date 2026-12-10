@@ -5,7 +5,7 @@ import DrawdownChart from "../charts/DrawdownChart.jsx";
 import PlayerControls from "./PlayerControls.jsx";
 import PriceChartPanel from "./PriceChartPanel.jsx";
 import HoldingsList from "./HoldingsList.jsx";
-import TradeFeed from "./TradeFeed.jsx";
+import TradeFeed, { STRAT_NAME } from "./TradeFeed.jsx";
 import MetricsGrid from "../backtest/MetricsGrid.jsx";
 import Icon from "../ui/Icon.jsx";
 import Sparkline from "../ui/Sparkline.jsx";
@@ -81,6 +81,18 @@ export default function ReplayView({ result, title, blurb, params, live = false,
           <Panel title="Trades (click one to see it on the chart)"><TradeFeed result={result} upto={player.cur} onSelect={select} />{!live && <button type="button" className="csv-btn" onClick={() => download(fileName, tradesCsv(result))}>Download all trades (CSV)</button>}</Panel>
         </aside>
       </div>
+      {!live && result.parts?.length > 1 && (
+        <Panel title="By strategy (each one's share of the money and what it made)">
+          <div className="table-wrap"><table className="trades-table">
+            <thead><tr><th>Strategy</th><th className="n">Its money</th><th className="n">Profit</th><th className="n">Trades</th><th className="n">Won</th><th className="n">Worst fall on its own</th></tr></thead>
+            <tbody>{result.parts.map((x) => (
+              <tr key={x.strategy}><td><b>{STRAT_NAME[x.strategy] ?? x.strategy}</b></td><td className="n">{inr(x.capital)}</td>
+                <td className={`n ${tone(x.profit)}`}>{signed(x.profit)}</td><td className="n">{x.trades}</td>
+                <td className="n">{x.trades ? `${Math.round(x.wins / x.trades * 100)}%` : "-"}</td><td className="n">{x.max_drawdown_pct != null ? `${x.max_drawdown_pct}%` : "-"}</td></tr>))}
+            </tbody>
+          </table></div>
+        </Panel>
+      )}
       {!live && (
         <div className="analysis-grid">
           <div className="stack"><YearTable result={result} start={start} />

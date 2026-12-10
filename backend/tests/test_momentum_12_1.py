@@ -1,4 +1,4 @@
-"""equity/momentum_12_1 (2026-11-19, half of the EQUITY_BREAKOUT account): the 20 stocks with the best 12-month return (skipping the
+"""equity/momentum_12_1 (2026-11-19; in RESULTS_GAP since 2026-11-22): the 20 stocks with the best 12-month return (skipping the
 latest month) among the day's 300 most-traded, refreshed on the first trading day of each month. Synthetic prices, no archive."""
 import unittest
 from datetime import date

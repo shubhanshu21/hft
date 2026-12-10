@@ -169,3 +169,4 @@ button.danger:hover:not(:disabled){background:color-mix(in srgb,var(--loss) 85%,
 .paper-hero .big{max-width:560px}
 .paper-hero .big .note{margin-top:6px}
 @media (max-width:760px){.paper-hero{grid-template-columns:minmax(0,1fr)}}
+.strat-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:.68rem;font-weight:600;color:var(--fg-2);background:var(--panel-2);border:1px solid var(--line);vertical-align:1px}

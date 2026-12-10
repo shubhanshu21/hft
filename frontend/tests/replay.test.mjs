@@ -26,3 +26,17 @@ test("tax mode none behaves like no tax", () => {
   const r = { equity: [100, 105], events: [[], []], pos: [[], [{ sym: "A", q: 1, e: 10 }]], bars: { A: [null, [10, 15, 9, 15]] }, metrics: { start_capital: 100, tax_mode: "none" } };
   assert.deepEqual(splitChange(r, 1), { sold: 0, open: 5, tax: 0, nOpen: 1 });
 });
+
+import { tradesBySymbol } from "../src/lib/replay.js";
+import { tradesCsv } from "../src/lib/analysis.js";
+
+test("combined run: one stock held by two strategies stays two trades (2026-12-10)", () => {
+  const result = { days: ["d0", "d1", "d2"], equity: [1, 1, 1], pos: [[], [], []], events: [
+    [{ t: "buy", sym: "AAA", q: 1, px: 100, strat: "results_gap" }, { t: "buy", sym: "AAA", q: 5, px: 100, strat: "earnings_drift" }],
+    [{ t: "sell", sym: "AAA", q: 1, px: 110, pnl: 10, fees: 1, strat: "results_gap" }],
+    [{ t: "sell", sym: "AAA", q: 5, px: 90, pnl: -50, fees: 2, strat: "earnings_drift" }]] };
+  const ts = tradesBySymbol(result, 2).AAA;
+  assert.deepEqual(ts.map((t) => [t.strat, t.qty, t.i0, t.i1, t.pnl]), [["results_gap", 1, 0, 1, 10], ["earnings_drift", 5, 0, 2, -50]]);
+  assert.equal(ts[0].adds.length, 0);                          // not mistaken for adding to the same trade
+  assert.match(tradesCsv(result).split("\n")[0], /,strategy$/);
+});

@@ -6,7 +6,7 @@ import Pager from "../ui/Pager.jsx";
 export const FILTERS = { q: "", strategy: "all", result: "all", days: 0, sort: "newest", size: 10 };
 export const STRATEGY = {                                   // short name + colour of each strategy's chip
   results_gap: ["Results gap", "#059669"], earnings_drift: ["Earnings drift", "#d97706"], momentum_12_1: ["Momentum", "#2563eb"],
-  dip_reversal: ["Dip reversal", "#7c3aed"], nr7_breakout: ["Quiet-day breakout", "#64748b"], d55_breakout: ["55-day high", "#0891b2"],
+  dip_reversal: ["Dip reversal", "#7c3aed"],
 };
 
 /** Rows per page + the page buttons, under a table (the size choice shows once there is more than one page of rows). */
