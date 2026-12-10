@@ -29,12 +29,3 @@ export function minutesUntil(text, now = new Date()) {
 }
 
 export const untilText = (mins) => (mins == null ? "" : mins < 60 ? `in ${mins} min` : mins < 1440 ? `in ${Math.floor(mins / 60)}h ${mins % 60}m` : `in ${Math.floor(mins / 1440)}d ${Math.floor((mins % 1440) / 60)}h`);
-
-/** The sidebar's collapsed/expanded choice, remembered in this browser (private windows: always expanded). */
-export const RAIL_KEY = "railCollapsed";
-export function readCollapsed(storage) {
-  try { return storage?.getItem(RAIL_KEY) === "1"; } catch { return false; }
-}
-export function saveCollapsed(storage, on) {
-  try { storage?.setItem(RAIL_KEY, on ? "1" : "0"); } catch { /* private window */ }
-}

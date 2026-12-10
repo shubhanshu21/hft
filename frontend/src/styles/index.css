@@ -1,10 +1,36 @@
-@import "./tokens.css";
-@import "./base.css";
-@import "./layout.css";
-@import "./components.css";
-@import "./forms.css";
-@import "./showcase.css";
-@import "./refresh.css";
-@import "./today.css";
-@import "./shell.css";
-@import "./depth.css";
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+/* Tailwind (2026-12-10, user: "use tailwind css"). No Preflight: the older hand-written styles keep their own base, and they all sit in
+   the "legacy" layer, below Tailwind's utilities -- so a utility class always wins where a component uses one. New and rewritten
+   components use utilities; the older page internals still read the legacy files until they are moved over. */
+@layer theme, legacy, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "./tokens.css" layer(legacy);
+@import "./base.css" layer(legacy);
+@import "./layout.css" layer(legacy);
+@import "./components.css" layer(legacy);
+@import "./forms.css" layer(legacy);
+@import "./showcase.css" layer(legacy);
+@import "./refresh.css" layer(legacy);
+@import "./today.css" layer(legacy);
+@import "./shell.css" layer(legacy);
+@import "./depth.css" layer(legacy);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "../";
+
+@theme {
+  --font-sans: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  --color-navy-900: #121729;
+  --color-navy-800: #1d1f4b;
+  --animate-tape: tape 40s linear infinite;
+  @keyframes tape { from { transform: translateX(0) } to { transform: translateX(-50%) } }
+}
+
+/* The reference theme's colours for the older styles too: indigo accent, cool grey page, Inter. Unlayered, so it beats every legacy
+   :root block; account colours (crypto violet, equity green) and gain/loss stay as they were. */
+:root{
+  --bg:#f5f6fa; --panel:#fff; --panel-2:#f9fafb; --line:#e5e7eb; --line-strong:#d1d5db;
+  --fg:#111827; --fg-2:#374151; --muted:#6b7280;
+  --accent:#4f46e5; --accent-hover:#4338ca; --accent-bg:#eef2ff;
+  --radius:14px; --radius-sm:8px;
+  --font-ui:var(--font-sans); --font-num:var(--font-sans);
+}

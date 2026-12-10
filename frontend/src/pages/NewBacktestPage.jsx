@@ -50,14 +50,14 @@ export default function NewBacktestPage() {
         </div>
       </div>
       <aside className="builder-side">
-        <Pane title="Recent results" meta="click to open">
+        <Pane icon="inbox" title="Recent results" meta="click to open">
           {!recent.length ? <p className="none">Your finished backtests will be listed here.</p> : recent.map((r) => {
             const ret = r.metrics?.return_pct;
             return <a key={r.id} href={`#/results/${r.id}`} className="run-item"><span className="ri-t">{r.label || `${r.strategy} on ${r.market}`}<small>{r.params?.start} → {r.params?.end}</small></span>
               {ret != null && <b className={ret >= 0 ? "up" : "down"}>{ret >= 0 ? "+" : ""}{Math.round(ret)}%</b>}</a>;
           })}
         </Pane>
-        <Pane title="How these backtests work">
+        <Pane icon="sparkle" title="How these backtests work">
           <ul className="howlist">
             <li><b>Real costs, always.</b> Brokerage, taxes, exchange fees and slippage are charged on every trade and can't be switched off.</li>
             <li><b>Honest fills.</b> A stop that the price jumps past is filled at the next price, not at the stop.</li>

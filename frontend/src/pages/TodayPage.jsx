@@ -7,6 +7,7 @@ import { useCountUp } from "../hooks/useCountUp.js";
 import { useOverview } from "../hooks/useOverview.js";
 import Sparkline from "../components/ui/Sparkline.jsx";
 import Pane from "../components/ui/Pane.jsx";
+import Tile from "../components/ui/Tile.jsx";
 
 const AccountTowers = lazy(() => import("../components/three/AccountTowers.jsx"));   // three.js only loads here
 const webgl = () => { try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { return false; } };
@@ -49,7 +50,8 @@ export default function TodayPage() {
   const attention = ok.filter((a) => a.differ?.length);
   return (
     <div className="desk">
-      <h1 className="sr-only">Desk</h1>
+      <div className="mb-4"><h1 className="m-0 text-[1.75rem] font-extrabold tracking-tight text-gray-900">Desk</h1>
+        <p className="m-0 mt-1 text-[15px] text-gray-600">Every paper account, live: its value, open trades and what each engine does next.</p></div>
       {threeOk && (
         <section className="hero3d" data-tilt="1.5">
           <div className="hero3d-copy">
@@ -62,12 +64,15 @@ export default function TodayPage() {
             <AccountTowers accounts={ok} onFail={() => setThreeOk(false)} />
           </Suspense>
         </section>)}
-      <section className="strip" data-tilt="1">
-        <div className="cell lead"><span className="k">Total value · {d.accounts.length} accounts</span><b className="big-v">{inr(total)}</b></div>
-        <div className="cell"><span className="k">Since start</span><b className={tone(gain)}>{signed(gain)}</b><small className={tone(gain)}>{gain >= 0 ? "▲" : "▼"} {Math.abs(pctOf(t.value, t.start)).toFixed(2)}% on {inr(t.start)}</small></div>
-        <div className="cell"><span className="k">Today</span><b className={t.today_pnl ? tone(t.today_pnl) : ""}>{signed(t.today_pnl)}</b><small>{d.recent.filter((r) => String(r.exit_dt).slice(0, 10) === d.as_of.slice(0, 10)).length} sold today</small></div>
-        <div className="cell"><span className="k">Open positions</span><b>{t.open_count}</b><small>{positions.length ? positions.map((p) => p.symbol).join(", ") : "none"}</small></div>
-        <div className="cell"><span className="k">Engines</span><b className={problems.length ? "down" : "up"}><span className={`pulse ${problems.length ? "bad" : ""}`} />{problems.length ? `${problems.length} down` : `${ok.length} / ${d.accounts.length} up`}</b><small>checked every 15 min</small></div>
+      <section className="mb-4 grid grid-cols-[1.5fr_repeat(4,minmax(0,1fr))] gap-3 max-xl:grid-cols-2">
+        <Tile className="max-xl:col-span-2" big icon="wallet" label={`Total value · ${d.accounts.length} accounts`} value={inr(total)} sub="paper money, updated every minute" />
+        <Tile icon={gain >= 0 ? "up" : "down"} color={gain >= 0 ? "#10b981" : "#ef4444"} label="Since start" value={signed(gain)} tone={tone(gain)} subTone={tone(gain)}
+          sub={`${gain >= 0 ? "▲" : "▼"} ${Math.abs(pctOf(t.value, t.start)).toFixed(2)}% on ${inr(t.start)}`} />
+        <Tile icon="calendar" color="#f59e0b" label="Today" value={signed(t.today_pnl)} tone={t.today_pnl ? tone(t.today_pnl) : ""}
+          sub={`${d.recent.filter((r) => String(r.exit_dt).slice(0, 10) === d.as_of.slice(0, 10)).length} sold today`} />
+        <Tile icon="coins" color="#0ea5e9" label="Open positions" value={t.open_count} sub={positions.length ? positions.map((p) => p.symbol).join(", ") : "none"} />
+        <Tile icon="clock" color={problems.length ? "#ef4444" : "#9ca3af"} label="Engines" tone={problems.length ? "down" : "up"}
+          value={<><span className={`pulse ${problems.length ? "bad" : ""}`} />{problems.length ? `${problems.length} down` : `${ok.length} / ${d.accounts.length} up`}</>} sub="checked every 15 min" />
       </section>
 
       {attention.length > 0 && (
@@ -81,12 +86,12 @@ export default function TodayPage() {
         </div>)}
 
       <div className="desk-grid">
-        <Pane title="Portfolio value" meta={`all accounts · since ${inr(t.start)} start`} className="g-chart">
+        <Pane icon="chart" title="Portfolio value" meta={`all accounts · since ${inr(t.start)} start`} className="g-chart">
           {curve && curve.length > 1 ? <Sparkline className="grow" values={curve} baseline={t.start} height={230} color="var(--fg-2)" />
             : <p className="none">The line fills in day by day.</p>}
         </Pane>
 
-        <Pane title="Allocation" meta="share of money" className="g-alloc">
+        <Pane icon="layers" title="Allocation" meta="share of money" className="g-alloc">
           <div className="donut">
             <svg viewBox="0 0 150 150" role="img" aria-label="Share of money in each account">
               <circle cx="75" cy="75" r={R} className="donut-bg" />
@@ -102,7 +107,7 @@ export default function TodayPage() {
           </div>
         </Pane>
 
-        <Pane title="Accounts" meta="click a row to open it" className="g-accts">
+        <Pane icon="wallet" title="Accounts" meta="click a row to open it" className="g-accts">
           <div className="table-wrap"><table className="blotter">
             <thead><tr><th>Account</th><th className="n">Value</th><th className="n">Since start</th><th className="n">Today</th><th className="n">Open</th><th>Market</th></tr></thead>
             <tbody>{d.accounts.map((a) => {
@@ -122,14 +127,14 @@ export default function TodayPage() {
           </table></div>
         </Pane>
 
-        <Pane title="Engine schedule" meta="next check" className="g-sched">
+        <Pane icon="clock" title="Engine schedule" meta="next check" className="g-sched">
           <ul className="sched">{schedule.map(({ a, mins, label }) => (
             <li key={a.id}><i className={`led ${statusTone(a.engine)}`} /><span>{ACCOUNT_SHORT[a.id]}<small>{WHAT[a.id]}</small></span>
               <b>{label}<small>{untilText(mins)}</small></b></li>))}
           </ul>
         </Pane>
 
-        <Pane title="Open positions" meta={`${positions.length} live · prices every minute`} className="g-pos">
+        <Pane icon="coins" title="Open positions" meta={`${positions.length} live · prices every minute`} className="g-pos">
           {!positions.length ? <p className="none">Nothing open. Each engine buys on its own signal; the schedule shows when each one looks next.</p> : (
             <div className="table-wrap"><table className="blotter">
               <thead><tr><th>Symbol</th><th>Account</th><th className="n">Move</th><th className="n">Profit now</th></tr></thead>
@@ -143,7 +148,7 @@ export default function TodayPage() {
             </table></div>)}
         </Pane>
 
-        <Pane title="Latest fills" meta="sold trades, all accounts" className="g-fills">
+        <Pane icon="receipt" title="Latest fills" meta="sold trades, all accounts" className="g-fills">
           {!d.recent.length ? <p className="none">No closed trades yet.</p> : (
             <ul className="fills">{d.recent.slice(0, 8).map((r, i) => (
               <li key={i}><span className="tag" style={{ "--c": ACCOUNT_COLOR[r.account] }}>{ACCOUNT_SHORT[r.account]}</span>

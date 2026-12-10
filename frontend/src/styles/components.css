@@ -102,7 +102,7 @@
 /* ---------- tables: tabular figures only here, where columns must line up ---------- */
 .table-wrap{overflow-x:auto;margin-top:10px}
 .trades-table{width:100%;border-collapse:collapse;font-size:.8125rem;font-variant-numeric:tabular-nums}
-.trades-table th{font-size:.75rem;color:var(--muted);text-align:left;font-weight:600;padding:8px 12px 8px 0;border-bottom:1px solid var(--line-strong);white-space:nowrap}
+.trades-table th{font-size:.7rem;color:var(--muted);text-align:left;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:8px 12px 8px 0;border-bottom:1px solid var(--line-strong);white-space:nowrap}
 .trades-table td{padding:9px 12px 9px 0;border-bottom:1px solid var(--line);font-family:var(--font-num);white-space:nowrap}
 .trades-table tbody tr:last-child td{border-bottom:0}
 .th-btn{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;min-height:0;box-shadow:none}

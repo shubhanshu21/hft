@@ -1,6 +1,8 @@
 import Icon from "../ui/Icon.jsx";
 import { useEffect, useMemo, useState } from "react";
 import Panel from "../ui/Panel.jsx";
+import MultiSelect from "../ui/MultiSelect.jsx";
+import { SEG, segBtn } from "../../lib/ui.js";
 import { niceDate } from "../../lib/format.js";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -90,15 +92,12 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
             <select id="market" value={market} onChange={(e) => setMarket(e.target.value)}>
               {markets.map((m) => <option key={m} value={m}>{MARKET_LABEL[m] ?? m}</option>)}
             </select></div>
-          <fieldset className="field strat-pick"><legend>{options.length > 1 ? "Strategies (tick one or more)" : "Strategy"}</legend>
-            <div className="row-flex">{options.map((s) => (
-              <label key={s.name} className={`chip${picked.includes(s.name) ? " on" : ""}`}>
-                <input type="checkbox" checked={picked.includes(s.name)} disabled={!s.supported} onChange={() => pick(s.name)} /> {s.name}</label>))}
-            </div>
+          <div className="field"><label htmlFor="strategy">{options.length > 1 ? "Strategies (one or more)" : "Strategy"}</label>
+            <MultiSelect id="strategy" value={picked} onToggle={pick} options={options.map((s) => ({ value: s.name, label: s.name, disabled: !s.supported }))} />
             {many ? <span className="hint">Tested as ONE account, like your live equity account: {picked.map((n) => SHARE_TEXT[n](picked, f.exposure)).join("; ")}.
               Each strategy's profit is added to the account (they do not compete for cash on a busy day).</span>
               : strategy?.data && <span className="hint">Data: {strategy.data.text}{strategy.data.from && `, ${niceDate(strategy.data.from)} to ${niceDate(strategy.data.to)}`}.</span>}
-          </fieldset>
+          </div>
         </div>
         <div className="form-grid when-grid">
           <div className="field"><label htmlFor="year">Year</label>
@@ -110,10 +109,10 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
           <div className="field"><label htmlFor="start">From</label><input id="start" type="date" value={f.start} onChange={setDate("start")} required /><span className="hint date-read">{niceDate(f.start)}</span></div>
           <div className="field"><label htmlFor="end">To</label><input id="end" type="date" value={f.end} onChange={setDate("end")} required /><span className="hint date-read">{niceDate(f.end)}</span></div>
           <div className="field"><label htmlFor="label">Name this run (optional)</label><input id="label" type="text" maxLength={60} placeholder="e.g. 5x, last 12 months" value={f.label} onChange={set("label")} /></div>
-          <div className="field quick-dates"><span className="hint">Quick dates</span><div className="row-flex">
-            <button type="button" className={`chip${year === String(THIS_YEAR) ? " on" : ""}`} onClick={() => pickYear(String(THIS_YEAR))}>This year</button>
-            <button type="button" className={`chip${year === "12m" ? " on" : ""}`} onClick={() => quick(isoDaysAgo(365), today(), "12m")}>Last 12 months</button>
-            <button type="button" className={`chip${year === "since" ? " on" : ""}`} onClick={() => quick(since, today(), "since")}>Since {since.slice(0, 4)} (all)</button>
+          <div className="field quick-dates"><span className="hint">Quick dates</span><div className={`${SEG} self-start`}>
+            <button type="button" className={segBtn(year === String(THIS_YEAR))} onClick={() => pickYear(String(THIS_YEAR))}>This year</button>
+            <button type="button" className={segBtn(year === "12m")} onClick={() => quick(isoDaysAgo(365), today(), "12m")}>Last 12 months</button>
+            <button type="button" className={segBtn(year === "since")} onClick={() => quick(since, today(), "since")}>Since {since.slice(0, 4)} (all)</button>
           </div></div>
         </div>
         {strategy && !many && (

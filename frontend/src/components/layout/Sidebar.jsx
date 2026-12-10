@@ -1,40 +1,19 @@
 import Icon from "../ui/Icon.jsx";
-import { useOverview } from "../../hooks/useOverview.js";
-import { ACCOUNT_COLOR, statusTone } from "../../lib/overview.js";
-import { inr, signed } from "../../lib/format.js";
 
-const NAV = [["today", "Desk", "grid"], ["paper", "Accounts", "wallet"], ["results", "Research", "chart"], ["new", "Backtest", "play"]];
+export const NAV = [["today", "Desk", "grid"], ["paper", "Accounts", "wallet"], ["results", "Research", "chart"], ["new", "Backtest", "play"]];
 
-/** Left rail (Look B layout, 2026-10-29): the pages, then every paper account with its live value and engine light. On a phone the
- *  same four pages become a bottom tab bar and the account list is hidden (the Desk shows it). */
-export default function Sidebar({ page, account, onSearch, collapsed = false, onToggle }) {
-  const { data } = useOverview();
+/** Page tabs under the navy top bar (2026-12-10: replaced the left rail). On a phone the same tabs become a bottom tab bar. */
+export default function Nav({ page }) {
   return (
-    <aside className="rail">
-      <div className="rail-top">
-        <a className="rail-brand" href="#/today" title="HFT Lab"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span><span className="rl">HFT Lab<small>paper desk</small></span></a>
-        <button type="button" className="rail-fold" onClick={onToggle} aria-label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"} aria-expanded={!collapsed}
-          title={collapsed ? "Expand sidebar  [" : "Collapse sidebar  ["}><Icon name="chevron" size={16} /></button>
-      </div>
-      <button type="button" className="rail-search" onClick={onSearch} title="Search (Ctrl K)"><Icon name="search" size={16} /><span className="rl">Search</span><kbd className="rl">Ctrl K</kbd></button>
-      <nav className="rail-nav" aria-label="Pages">
+    <div className="sticky top-16 z-20 border-b border-gray-200 bg-white px-6 py-2 max-md:fixed max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:border-t max-md:border-b-0 max-md:px-2 max-md:pt-1.5 max-md:pb-[calc(6px+env(safe-area-inset-bottom))]">
+      <nav aria-label="Pages" className="inline-flex gap-1 rounded-xl bg-gray-100 p-1 max-md:flex max-md:w-full max-md:bg-transparent max-md:p-0">
         {NAV.map(([key, label, icon]) => (
-          <a key={key} href={`#/${key}`} className={page === key ? "on" : ""} aria-current={page === key ? "page" : undefined} title={label}><Icon name={icon} size={18} /><span className="rl">{label}</span></a>
+          <a key={key} href={`#/${key}`} aria-current={page === key ? "page" : undefined}
+            className={`flex items-center gap-2 rounded-lg px-4 py-2 text-[15px] font-semibold no-underline transition-colors max-md:flex-1 max-md:flex-col max-md:gap-1 max-md:px-1 max-md:py-1.5 max-md:text-[11px]
+              ${page === key ? "bg-white text-indigo-700 shadow-sm ring-1 ring-gray-200 max-md:bg-indigo-50 max-md:shadow-none max-md:ring-0" : "text-gray-600 hover:bg-white/70 hover:text-gray-900"}`}>
+            <Icon name={icon} size={17} />{label}</a>
         ))}
       </nav>
-      {data?.accounts && (
-        <div className="rail-accts">
-          <div className="rail-h rl">Paper accounts</div>
-          {data.accounts.map((a) => (
-            <a key={a.id} href={`#/paper/${a.id}`} className={page === "paper" && account === a.id ? "on" : ""} title={`${a.label}: ${a.error ? "unavailable" : inr(a.value)}`}>
-              <i className="sw" style={{ background: ACCOUNT_COLOR[a.id] }} />
-              <span className="nm rl">{a.label}<small className={a.error ? "down" : a.today_pnl > 0 ? "up" : a.today_pnl < 0 ? "down" : ""}>{a.error ? "unavailable" : `${inr(a.value)} · today ${a.today_pnl ? signed(a.today_pnl) : "₹0"}`}</small></span>
-              <i className={`led ${statusTone(a.engine)}`} title={a.engine?.text} />
-            </a>
-          ))}
-        </div>
-      )}
-      <div className="rail-foot rl">Paper money only. No real orders are placed.</div>
-    </aside>
+    </div>
   );
 }

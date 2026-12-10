@@ -1,9 +1,15 @@
-/** A desk panel with a terminal-style header bar: title on the left, a short note or actions on the right (2026-10-29 layout). */
-export default function Pane({ title, meta, actions, className = "", children, id }) {
+import Icon from "./Icon.jsx";
+
+/** A card (2026-12-10 theme): an optional icon tile, the title with a short note under it, actions on the right. */
+export default function Pane({ title, meta, actions, icon, className = "", children, id }) {
   return (
-    <section className={`pane ${className}`} id={id}>
-      <header className="pane-h"><h2>{title}</h2>{meta && <span className="pane-m">{meta}</span>}{actions && <span className="pane-a">{actions}</span>}</header>
-      <div className="pane-b">{children}</div>
+    <section id={id} className={`pane flex min-w-0 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xs ${className}`}>
+      <header className="pane-h flex items-center gap-3 border-b border-gray-100 bg-white px-5 py-4">
+        {icon && <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-600"><Icon name={icon} size={18} /></span>}
+        <div className="min-w-0 flex-1"><h2 className="m-0 text-base font-bold text-gray-900">{title}</h2>{meta && <p className="m-0 mt-0.5 text-[13px] text-gray-500">{meta}</p>}</div>
+        {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
+      </header>
+      <div className="pane-b min-w-0 flex-1 px-5 py-4">{children}</div>
     </section>
   );
 }

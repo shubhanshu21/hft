@@ -1,3 +1,4 @@
+import { SEG, segBtn } from "../lib/ui.js";
 import { useEffect, useRef, useState } from "react";
 import { createChart } from "lightweight-charts";
 import { baseOptions } from "../components/charts/chartOptions.js";
@@ -97,8 +98,8 @@ export default function PaperPage({ accountId }) {
   const shown = useCountUp(d ? value : 0);
 
   const switcher = (
-    <div className="seg" role="tablist" aria-label="Paper account">
-      {ACCOUNTS.filter((id) => !d?.accounts || d.accounts.some((a) => a.id === id)).map((id) => <button key={id} type="button" role="tab" aria-selected={id === account} className={id === account ? "on" : ""} style={{ "--c": ACCOUNT_COLOR[id] }} onClick={() => pick(id)}><i />{ACCOUNT_SHORT[id]}</button>)}
+    <div className={`${SEG} max-sm:flex max-sm:w-full`} role="tablist" aria-label="Paper account">
+      {ACCOUNTS.filter((id) => !d?.accounts || d.accounts.some((a) => a.id === id)).map((id) => <button key={id} type="button" role="tab" aria-selected={id === account} className={`${segBtn(id === account)} max-sm:flex-1`} onClick={() => pick(id)}><i className="size-2 rounded-full" style={{ background: ACCOUNT_COLOR[id] }} />{ACCOUNT_SHORT[id]}</button>)}
     </div>
   );
   if (error) return <div className="acct-page">{switcher}<div className="panel error" role="alert">{error}</div></div>;
@@ -148,7 +149,7 @@ export default function PaperPage({ accountId }) {
         </div>
 
         <aside className="ac-side">
-          <Pane title="Engine" meta={ACCOUNT_SHORT[d.account_id]}>
+          <Pane icon="clock" title="Engine" meta={ACCOUNT_SHORT[d.account_id]}>
             <div className={`engine-line ${d.engine?.ok === false ? "bad" : "good"}`}><i className={`led ${d.engine?.ok === false ? "bad" : "good"}`} />{d.engine?.text}</div>
             <details className="ac-more"><summary>How this account trades</summary>
               <p className="about">{ABOUT[d.account_id]}</p>
@@ -157,21 +158,21 @@ export default function PaperPage({ accountId }) {
               <ResetAccount accountId={d.account_id} startMoney={acc.initial_capital} onReset={(acct, typed) => resetPaper(acct, typed).then((r) => { setReloadKey((k) => k + 1); return r; })} />
             </details>
           </Pane>
-          <Pane title="Today" meta="this morning's decisions">
+          <Pane icon="calendar" title="Today" meta="this morning's decisions">
             {d.plan?.length ? <ul className="today-list">{d.plan.map((line) => <li key={line}>{line}</li>)}</ul>
               : <p className="none">{crypto ? "Checks all 10 coins after every 5-minute candle; a buy shows up under open positions." : "Nothing decided yet today. This fills after the engine's morning run."}</p>}
           </Pane>
           {byStrategy.length > 1 && (
-            <Pane title="By strategy" meta="open now / booked">
+            <Pane icon="layers" title="By strategy" meta="open now / booked">
               <ul className="by-st">{byStrategy.map((r) => <li key={r.name}>{chip(r.name)}<span className={tone(r.openPnl)}>{signed(r.openPnl)}</span><b className={tone(r.booked)}>{signed(r.booked)}</b></li>)}</ul>
             </Pane>)}
-          <Pane title="Paper vs backtest" meta="checked every night">
+          <Pane icon="percent" title="Paper vs backtest" meta="checked every night">
             {d.vs_backtest ? <VsBacktest v={d.vs_backtest} /> : <p className="none">The first check runs tonight at 00:30.</p>}
           </Pane>
         </aside>
       </section>
 
-      <Pane title={`Open positions (${d.positions.length})`} meta="profit now = the price move; if sold now also takes off fees and the buy-sell gap" className="ac-table">
+      <Pane icon="coins" title={`Open positions (${d.positions.length})`} meta="profit now = the price move; if sold now also takes off fees and the buy-sell gap" className="ac-table">
         {!d.positions.length ? <p className="none">Nothing open right now. {ABOUT[d.account_id]}</p> : (<>
           <TableFilters f={pf} set={setP} strategies={strategies(d.positions)} noun={noun} words={["In profit", "In loss"]} periodWord="Bought" />
           {none(posRows, d.positions, "positions", setP) ?? (
@@ -193,7 +194,7 @@ export default function PaperPage({ accountId }) {
         </>)}
       </Pane>
 
-      <Pane title="Closed trades" meta={d.trades.length ? `${d.trades.length} in all` : ""} className="ac-table">
+      <Pane icon="receipt" title="Closed trades" meta={d.trades.length ? `${d.trades.length} in all` : ""} className="ac-table">
         {!d.trades.length ? <p className="none">No closed trades yet. Finished trades and their profit after fees appear here.</p> : (<>
           <TableFilters f={tf} set={setT} strategies={strategies(d.trades)} noun={noun} />
           <p className="tf-sum">{shownTotals.n} trade{shownTotals.n === 1 ? "" : "s"} shown, {shownTotals.won} won, <b className={tone(shownTotals.net)}>{signed(shownTotals.net)}</b> after fees</p>

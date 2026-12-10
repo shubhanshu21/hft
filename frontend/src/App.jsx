@@ -1,7 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { readCollapsed, saveCollapsed } from "./lib/palette.js";
 import { installTilt } from "./lib/tilt.js";
-import Sidebar from "./components/layout/Sidebar.jsx";
+import Nav, { NAV } from "./components/layout/Sidebar.jsx";
 import TopBar from "./components/layout/TopBar.jsx";
 import StatusBar from "./components/layout/StatusBar.jsx";
 import CommandPalette from "./components/layout/CommandPalette.jsx";
@@ -12,33 +11,27 @@ const PaperPage = lazy(() => import("./pages/PaperPage.jsx"));
 import TodayPage from "./pages/TodayPage.jsx";
 import { useHashRoute } from "./hooks/useHashRoute.js";
 
-/** App frame (2026-10-29 layout redesign): left rail, top bar (tape + clocks), the page, a status bar; Ctrl+K search over everything. */
+/** App frame (2026-12-10, the user's reference theme): a navy top bar (brand, price tape, search, market lights + IST clock), a white
+ *  bar of page tabs, a breadcrumb over each page, a status bar; Ctrl+K search over everything. On a phone the tabs sit at the bottom. */
 export default function App() {
   const [page = "today", id] = useHashRoute();
   const [searching, setSearching] = useState(false);
-  const [collapsed, setCollapsed] = useState(() => readCollapsed(typeof localStorage === "undefined" ? null : localStorage));
-  const toggle = () => setCollapsed((c) => { saveCollapsed(localStorage, !c); return !c; });
   useEffect(() => installTilt(), []);                            // cards marked data-tilt lean toward the pointer
-  useEffect(() => {                                              // "[" folds / unfolds the sidebar (not while typing in a field)
-    const key = (e) => { if (e.key === "[" && !/input|textarea|select/i.test(e.target.tagName) && !e.ctrlKey && !e.metaKey) toggle(); };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, []);
+  const here = NAV.find(([key]) => key === page)?.[1] ?? "Research";
   return (
-    <div className={`app${collapsed ? " rail-min" : ""}`}>
-      <Sidebar page={page} account={id} onSearch={() => setSearching(true)} collapsed={collapsed} onToggle={toggle} />
-      <div className="app-main">
-        <TopBar />
-        <main className="page">
-          <Suspense fallback={<p className="none">Loading…</p>}>
-            <div className="page-in" key={`${page}/${id ?? ""}`}>
-            {page === "today" ? <TodayPage /> : page === "new" ? <NewBacktestPage /> : page === "paper" ? <PaperPage accountId={id} /> :
-              <ResultsPage runId={id ? decodeURIComponent(id) : undefined} />}
-            </div>
-          </Suspense>
-        </main>
-        <StatusBar />
-      </div>
+    <div className="app flex min-h-screen flex-col bg-(--bg)">
+      <TopBar onSearch={() => setSearching(true)} />
+      <Nav page={page} />
+      <main className="page min-w-0 flex-1 px-8 pt-5 pb-8 max-md:px-3 max-md:pb-24">
+        <nav aria-label="Breadcrumb" className="mb-1.5 flex items-center gap-1.5 text-sm text-gray-500"><a href="#/today" className="text-gray-500 no-underline hover:text-gray-900">HFT Lab</a><span aria-hidden="true">›</span><span aria-current="page" className="font-medium text-gray-800">{here}</span></nav>
+        <Suspense fallback={<p className="none">Loading…</p>}>
+          <div className="page-in" key={`${page}/${id ?? ""}`}>
+          {page === "today" ? <TodayPage /> : page === "new" ? <NewBacktestPage /> : page === "paper" ? <PaperPage accountId={id} /> :
+            <ResultsPage runId={id ? decodeURIComponent(id) : undefined} />}
+          </div>
+        </Suspense>
+      </main>
+      <StatusBar />
       <CommandPalette open={searching} setOpen={setSearching} />
     </div>
   );

@@ -24,16 +24,3 @@ test("countdown to the next engine run, in IST", () => {
   assert.equal(untilText(5), "in 5 min");
   assert.equal(untilText(640), "in 10h 40m");
 });
-
-import { readCollapsed, saveCollapsed } from "../src/lib/palette.js";
-
-test("sidebar collapse is remembered, and a broken storage never crashes", () => {
-  const mem = { v: {}, getItem(k) { return this.v[k] ?? null; }, setItem(k, x) { this.v[k] = x; } };
-  assert.equal(readCollapsed(mem), false);
-  saveCollapsed(mem, true); assert.equal(readCollapsed(mem), true);
-  saveCollapsed(mem, false); assert.equal(readCollapsed(mem), false);
-  const broken = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
-  assert.equal(readCollapsed(broken), false);
-  saveCollapsed(broken, true);
-  assert.equal(readCollapsed(null), false);
-});

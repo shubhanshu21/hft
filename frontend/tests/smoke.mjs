@@ -5,7 +5,7 @@ import { chromium } from "playwright-core";
 
 const BASE = process.argv[2] || "https://127.0.0.1/";
 const PAGES = [
-  ["today", ["Total value", "Portfolio value", "Open positions", "Engine schedule", "Latest fills", "Paper accounts"]],
+  ["today", ["Total value", "Portfolio value", "Open positions", "Engine schedule", "Latest fills", "Desk"]],
   ["paper/CRYPTO_DIP_REVERSAL", ["Crypto dip-reversal", "10 coins", "Account value", "Open positions", "Closed trades"]],
   ["paper/RESULTS_GAP", ["Equity: results gap, drift, momentum", "Account value", "Open positions", "Closed trades"]],
   ["results", ["Saved results", ["Where the money went", "Play from start"]]],   // [a, b] = either text: with no saved runs the page shows the shipped example (2026-11-18)
@@ -49,25 +49,38 @@ for (const [size, width, height] of SIZES) {
   console.log(`${hash === "#/paper/RESULTS_GAP" ? "ok" : "…"} Ctrl+K search`);
   await ctx.close();
 }
-// Sidebar collapse: the fold button shrinks it, the choice survives a reload, "[" expands it again
+// Page tabs: clicking a tab opens its page and marks it as the current one (desktop: under the top bar; phone: at the bottom)
+for (const [w, h] of [[1440, 900], [390, 844]]) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, ignoreHTTPSErrors: true });
+  const page = await ctx.newPage();
+  await page.goto(`${BASE}#/today`); await page.waitForLoadState("networkidle");
+  await page.click('nav[aria-label="Pages"] a[href="#/new"]'); await page.waitForTimeout(600);
+  const hash = await page.evaluate(() => location.hash);
+  const current = await page.getAttribute('nav[aria-label="Pages"] a[href="#/new"]', "aria-current");
+  const box = await page.locator('nav[aria-label="Pages"]').boundingBox();
+  const placed = w < 768 ? box.y > h - 120 : box.y < 140;
+  const ok = hash === "#/new" && current === "page" && placed;
+  if (!ok) failures.push(`page tabs at ${w}px: went to ${hash}, aria-current ${current}, tabs at y=${Math.round(box.y)}`);
+  console.log(`${ok ? "ok" : "…"} page tabs ${w}px`);
+  await ctx.close();
+}
+// Strategy dropdown: opens, ticks a second equity strategy (button shows 2 + the one-account note), Escape closes it
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ignoreHTTPSErrors: true });
   const page = await ctx.newPage();
+  await page.addInitScript(() => localStorage.setItem("lastBacktest", JSON.stringify({ market: "equity", strategies: ["results_gap"] })));
   await page.goto(`${BASE}#/new`); await page.waitForLoadState("networkidle");
-  await page.click(".rail-fold");
-  const width = async () => page.evaluate(() => document.querySelector(".rail").getBoundingClientRect().width);
-  await page.waitForTimeout(400);
-  const narrow = await width();
-  await page.reload(); await page.waitForLoadState("networkidle"); await page.waitForTimeout(300);
-  const after = await width();
-  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
-  await page.keyboard.press("["); await page.waitForTimeout(400);
-  const wide = await width();
-  const ok = narrow < 100 && after < 100 && wide > 200;
-  if (!ok) failures.push(`sidebar collapse: ${narrow}px after the click, ${after}px after reload, ${wide}px after "["`);
-  console.log(`${ok ? "ok" : "…"} sidebar collapse (${Math.round(narrow)} -> reload ${Math.round(after)} -> "[" ${Math.round(wide)}px)`);
+  await page.click("#strategy");
+  await page.locator(".msel-opt", { hasText: "earnings_drift" }).click();
+  const count = await page.locator(".msel-count").textContent().catch(() => "");
+  const note = await page.getByText("Tested as ONE account").count();
+  await page.keyboard.press("Escape"); await page.waitForTimeout(150);
+  const closed = (await page.locator(".msel-list").count()) === 0;
+  const ok = count === "2" && note > 0 && closed;
+  if (!ok) failures.push(`strategy dropdown: count "${count}", one-account note ${note}, closed after Escape ${closed}`);
+  console.log(`${ok ? "ok" : "…"} strategy dropdown (tick two, Escape closes)`);
   await ctx.close();
 }
 await browser.close();
 if (failures.length) { console.error(`\n${failures.length} problem(s):\n- ${failures.join("\n- ")}`); process.exit(1); }
-console.log(`\nAll ${PAGES.length * SIZES.length} page checks + the search and sidebar checks passed`);
+console.log(`\nAll ${PAGES.length * SIZES.length} page checks + the search, page-tab and strategy-dropdown checks passed`);

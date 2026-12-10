@@ -3,7 +3,7 @@ import { withAlpha } from "../../hooks/useTheme.js";
 
 // lightweight-charts has no bold option: draw the chart font (trade labels, prices on the axis) semi-bold by adding the weight whenever
 // a canvas font using the chart family is set. Only fonts with this exact family are touched.
-const CHART_FAMILY = '"IBM Plex Mono", ui-monospace, monospace';
+const CHART_FAMILY = 'Inter, "Segoe UI", system-ui, sans-serif';
 if (typeof CanvasRenderingContext2D !== "undefined" && !CanvasRenderingContext2D.prototype.__boldChartFont) {
   const desc = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, "font");
   Object.defineProperty(CanvasRenderingContext2D.prototype, "font", {

@@ -55,7 +55,7 @@ export default function ResultsPage({ runId }) {
   };
 
   const list = (
-    <Pane title="Saved results" meta={`${saved.length}`} className="runs-pane" actions={<a href="#/new" className="run-new"><Icon name="play" size={13} /> New</a>}>
+    <Pane icon="inbox" title="Saved results" meta={`${saved.length}`} className="runs-pane" actions={<a href="#/new" className="run-new"><Icon name="play" size={13} /> New</a>}>
       <div className="runs-search"><Icon name="search" size={15} /><input type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by strategy, market, date" aria-label="Filter saved results" /></div>
       {groups.map((g) => (
         <div key={g.label} className="runs-group">
