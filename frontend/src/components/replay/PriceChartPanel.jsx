@@ -46,7 +46,7 @@ export default function PriceChartPanel({ result, at, focus, onSelect, controls 
     <Panel>
       <div ref={fsBox} className="[&:fullscreen]:overflow-auto [&:fullscreen]:bg-panel [&:fullscreen]:px-5 [&:fullscreen]:py-4">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="m-0 text-base font-bold text-gray-900">{sym} · {c4 ? "4-hour" : "daily"} candles: price and every trade taken <span className="ml-2 text-sm font-normal text-muted">drag to move, scroll to zoom</span></h2>
+        <h2 className="m-0 text-sm font-bold text-gray-900">{sym} · {c4 ? "4-hour" : "daily"} candles: price and every trade taken <span className="ml-2 text-sm font-normal text-muted">drag to move, scroll to zoom</span></h2>
         <div className={ROW}>
           <span className="flex gap-3 text-xs text-muted"><span className="text-accent">&#9650; buy</span>{c4 && <span className="text-accent">&#9660; short</span>}<span className="up">{c4 ? "sell / cover, profit" : "▼ sell, profit"}</span><span className="down">{c4 ? "sell / cover, loss" : "▼ sell, loss"}</span></span>
           {!c4 && <label className={CHECK} htmlFor="showvol"><input id="showvol" type="checkbox" checked={showVolume} onChange={(e) => toggleVolume(e.target.checked)} /> Volume</label>}

@@ -39,7 +39,7 @@ export default function ReplayView({ result, title, blurb, params, live = false,
         <div className="flex min-w-0 flex-col gap-1.5">
           {live && <div className="flex flex-wrap items-center gap-2 text-sm font-semibold"><Icon name="chart" size={15} /> {title ?? "Backtest replay"}{blurb && <span className="text-sm font-normal text-muted">{blurb}</span>}</div>}
           <div className={`mt-2 ${MUTED}`}>{live ? "Running: " : ""}{longDate(result.days[player.cur])}</div>
-          <div className="text-[clamp(2.6rem,5.2vw,4rem)] leading-none font-bold tracking-[-.035em] tabular-nums max-sm:text-[2.5rem]">{inr(eq)}</div>
+          <div className="text-3xl leading-none font-bold tracking-[-.03em] tabular-nums max-sm:text-2xl">{inr(eq)}</div>
           <div className="mt-1 text-sm text-muted"><span className={`mr-1 rounded-lg px-[9px] py-[3px] font-semibold ${change >= 0 ? "bg-gain-bg text-gain" : "bg-loss-bg text-loss"}`}>{change >= 0 ? "▲" : "▼"} {signed(change)} ({pct(change / start * 100)})</span> since {inr(start)}</div>
           {((nOpen > 0 && Math.abs(openPnl) >= 1) || Math.abs(tax) >= 1) && (
             <div className={MUTED}>= {signed(totals.profit)} from sold trades

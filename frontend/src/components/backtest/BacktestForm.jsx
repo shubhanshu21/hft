@@ -225,7 +225,7 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
         <p className="rounded-lg border border-line bg-panel-2 px-3.5 py-3 text-sm leading-[1.6] text-fg-2 [&_b]:text-fg"><b>Real costs on every trade</b> (they cannot be switched off): {many ? "each strategy's own Upstox costs (intraday for results gap, delivery for the swing ones) plus the slippage set above." : STRATEGY_FEES[strategy?.name] ?? FEES[market] ?? "the strategy's own cost model."}</p>
       </Panel>
 
-      <div className="sticky bottom-[33px] z-[3] flex flex-wrap items-center gap-3.5 border-t border-line bg-page py-3 shadow-[0_-10px_18px_-12px_rgba(11,18,32,.18)] max-md:bottom-[62px]"><button className={`${BTN_MAIN} inline-flex min-h-[46px] items-center gap-2 rounded-xl px-[26px] py-2.5 text-base`} type="submit" disabled={busy || !strategy?.supported}><Icon name="play" size={16} /> {busy ? "Running..." : "Run backtest"}</button><span className={NOTE}>Takes a few seconds to a minute; the result replays day by day.</span></div>
+      <div className="sticky bottom-[33px] z-[3] flex flex-wrap items-center gap-3.5 border-t border-line bg-page py-3 shadow-[0_-10px_18px_-12px_rgba(11,18,32,.18)] max-md:bottom-[62px]"><button className={`${BTN_MAIN} inline-flex min-h-[40px] items-center gap-2 rounded-xl px-[22px] py-2 text-sm`} type="submit" disabled={busy || !strategy?.supported}><Icon name="play" size={16} /> {busy ? "Running..." : "Run backtest"}</button><span className={NOTE}>Takes a few seconds to a minute; the result replays day by day.</span></div>
     </form>
   );
 }

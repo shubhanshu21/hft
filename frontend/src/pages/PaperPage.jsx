@@ -89,7 +89,7 @@ export default function PaperPage({ accountId }) {
       if (!v) { el.hidden = true; return; }
       const day = dayKey(p.time), ch = dayChange(pnl, day), bv = b && p.seriesData.get(b);
       const row = "mt-[3px]", fig = "font-semibold tabular-nums";
-      el.innerHTML = `<span class="font-semibold text-fg-2">${longDate(day)}</span><b class="mt-0.5 text-lg ${fig} ${tone(v.value)}">${signed(v.value)}</b><span>since the start</span>`
+      el.innerHTML = `<span class="font-semibold text-fg-2">${longDate(day)}</span><b class="mt-0.5 text-base ${fig} ${tone(v.value)}">${signed(v.value)}</b><span>since the start</span>`
         + (ch == null ? "" : ch === 0 ? `<span class="${row}">that day: no change</span>` : `<span class="${row}">that day <b class="${fig} ${tone(ch)}">${signed(ch)}</b></span>`)
         + (bv ? `<span class="${row}">backtest <b class="${fig} text-fg-2">${signed(bv.value)}</b></span>` : "");
       el.hidden = false;
@@ -140,17 +140,17 @@ export default function PaperPage({ accountId }) {
           <div className="flex flex-wrap items-end justify-between gap-x-7 gap-y-[18px] border-b border-line pb-4">
             <div>
               <span className="block text-sm font-medium text-muted">Account value</span>
-              <b className="mt-0.5 mb-2.5 block text-[clamp(2.2rem,4vw,3.1rem)] leading-[1.05] font-bold tracking-[-.04em] tabular-nums">{inr(shown)}</b>
-              <span className={`inline-flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-full px-3 py-[5px] text-sm font-semibold tabular-nums ${gain >= 0 ? "bg-gain-bg text-gain" : "bg-loss-bg text-loss"}`}><b className="text-base font-bold">{signed(gain)}</b> {pct >= 0 ? "+" : "-"}{Math.abs(pct).toFixed(1)}%<small className="text-xs font-normal text-fg-2">since the start on {inr(acc.initial_capital ?? 0)}</small></span>
+              <b className="mt-0.5 mb-2.5 block text-3xl leading-[1.05] max-sm:text-2xl font-bold tracking-[-.04em] tabular-nums">{inr(shown)}</b>
+              <span className={`inline-flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-full px-3 py-[5px] text-sm font-semibold tabular-nums ${gain >= 0 ? "bg-gain-bg text-gain" : "bg-loss-bg text-loss"}`}><b className="text-sm font-bold">{signed(gain)}</b> {pct >= 0 ? "+" : "-"}{Math.abs(pct).toFixed(1)}%<small className="text-xs font-normal text-fg-2">since the start on {inr(acc.initial_capital ?? 0)}</small></span>
             </div>
-            <dl className="m-0 grid grid-cols-[repeat(4,auto)] max-[1280px]:grid-cols-[repeat(2,auto)] max-[1280px]:gap-y-2.5 max-sm:w-full max-sm:grid-cols-2 [&>div]:min-w-0 [&>div]:border-l [&>div]:border-line [&>div]:px-[18px] [&>div]:py-0.5 max-sm:[&>div]:px-2.5 max-sm:[&>div:nth-child(odd)]:border-l-0 max-sm:[&>div:nth-child(odd)]:pl-0 [&_dt]:text-sm [&_dt]:font-medium [&_dt]:text-muted [&_dd]:mx-0 [&_dd]:mt-[3px] [&_dd]:mb-px [&_dd]:text-xl [&_dd]:font-bold [&_dd]:tracking-[-.02em] [&_dd]:whitespace-nowrap [&_dd]:tabular-nums [&_small]:text-xs [&_small]:whitespace-nowrap [&_small]:text-muted">
+            <dl className="m-0 grid grid-cols-[repeat(4,auto)] max-[1280px]:grid-cols-[repeat(2,auto)] max-[1280px]:gap-y-2.5 max-sm:w-full max-sm:grid-cols-2 [&>div]:min-w-0 [&>div]:border-l [&>div]:border-line [&>div]:px-[18px] [&>div]:py-0.5 max-sm:[&>div]:px-2.5 max-sm:[&>div:nth-child(odd)]:border-l-0 max-sm:[&>div:nth-child(odd)]:pl-0 [&_dt]:text-sm [&_dt]:font-medium [&_dt]:text-muted [&_dd]:mx-0 [&_dd]:mt-[3px] [&_dd]:mb-px [&_dd]:text-lg [&_dd]:font-bold [&_dd]:tracking-[-.02em] [&_dd]:whitespace-nowrap [&_dd]:tabular-nums [&_small]:text-xs [&_small]:whitespace-nowrap [&_small]:text-muted">
               <div><dt>Open trades now</dt><dd className={tone(open)}>{signed(open)}</dd><small>{d.positions.length} open</small></div>
               <div><dt>Booked profit</dt><dd className={tone(d.stats.net)}>{signed(d.stats.net)}</dd><small>{d.stats.closed ? `${d.stats.closed} sold, ${d.stats.wins} won` : "nothing sold yet"}</small></div>
               <div><dt>Blocked as margin</dt><dd>{inr(acc.margin_used ?? 0)}</dd><small>free {inr(acc.free_cash ?? 0)}</small></div>
               <div><dt>Fees paid</dt><dd>{inr(d.stats.fees)}</dd><small>on closed trades</small></div>
             </dl>
           </div>
-          <div className="mt-4 mb-2 flex flex-wrap items-baseline gap-x-2.5 gap-y-1"><h2 className="m-0 text-base font-bold text-gray-900">Profit / loss by day</h2>{loadedAt && <span className="text-xs text-muted">updated {loadedAt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}, every minute</span>}</div>
+          <div className="mt-4 mb-2 flex flex-wrap items-baseline gap-x-2.5 gap-y-1"><h2 className="m-0 text-sm font-bold text-gray-900">Profit / loss by day</h2>{loadedAt && <span className="text-xs text-muted">updated {loadedAt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}, every minute</span>}</div>
           {d.equity.length > 1 ? <div className="relative min-h-[300px] flex-auto max-sm:min-h-[240px]"><div ref={box} className="absolute inset-0 overflow-hidden rounded-lg" /><div ref={tip} className="pointer-events-none absolute top-2.5 left-0 z-[3] grid min-w-[150px] gap-px rounded-[10px] border border-line bg-panel px-3 pt-[9px] pb-2.5 text-xs text-muted shadow-[0_8px_24px_rgba(11,18,32,.10)] [&[hidden]]:hidden" hidden /></div> : <p className={P_NONE}>The line starts after the account's second day; today it is {inr(d.equity[0]?.current_capital ?? acc.initial_capital ?? 0)}.</p>}
           {d.vs_backtest?.expected && <p className="mt-1.5 mb-0 flex items-center gap-1.5 text-xs text-muted"><i className="ml-2 inline-block h-[3px] w-[18px] shrink-0 rounded-sm bg-linear-to-r from-gain from-50% to-loss to-50%" />profit / loss from sold trades, green above the start and red below <i className="ml-2 inline-block h-0 w-[18px] shrink-0 [border-top:2px_dashed_var(--muted)]" />its backtest over the same days, incl. open trades (checked nightly)</p>}
         </div>
@@ -229,7 +229,7 @@ function VsBacktest({ v }) {
     ...v.only_backtest.map((x) => `${x.sym} ${day(x.day)}: backtest bought, paper did not`)];
   return (
     <div>
-      <div className="flex gap-2.5 [&>span]:flex-1 [&>span]:rounded-[10px] [&>span]:px-3 [&>span]:py-2.5 [&>span]:text-sm [&>span]:font-medium [&>span]:text-fg-2 [&_b]:block [&_b]:text-xl [&_b]:font-bold [&_b]:tracking-[-.02em] [&_b]:text-fg"><span className="bg-gain-bg">
+      <div className="flex gap-2.5 [&>span]:flex-1 [&>span]:rounded-[10px] [&>span]:px-3 [&>span]:py-2.5 [&>span]:text-sm [&>span]:font-medium [&>span]:text-fg-2 [&_b]:block [&_b]:text-lg [&_b]:font-bold [&_b]:tracking-[-.02em] [&_b]:text-fg"><span className="bg-gain-bg">
         <b>{v.matched}</b> buys match</span><span className={diff.length ? "bg-[color-mix(in_srgb,#d97706_12%,#fff)]" : "bg-gain-bg"}><b>{diff.length}</b> differ</span></div>
       <p className={`mt-2 mb-0 ${NOTE_SM}`}>Since {day(v.start)}{v.avg_fill_gap_pct != null ? `. Paper fills are ${v.avg_fill_gap_pct >= 0 ? "+" : ""}${v.avg_fill_gap_pct}% vs the backtest on average` : ""}.</p>
       {diff.length > 0 && <details className={MORE}><summary className={MORE_SUM}>Show the {diff.length} difference{diff.length === 1 ? "" : "s"}</summary><ul className={MORE_LIST}>{diff.map((x) => <li key={x}>{x}</li>)}</ul></details>}

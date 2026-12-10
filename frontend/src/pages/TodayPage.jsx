@@ -63,7 +63,7 @@ export default function TodayPage() {
         <section className="relative mb-4 grid min-h-[320px] grid-cols-[minmax(240px,.9fr)_2fr] items-stretch overflow-hidden rounded-[18px] border border-gray-200 bg-white shadow-xs transition-transform duration-[180ms] ease-out will-change-transform [transform:perspective(1000px)_rotateX(var(--rx,0deg))_rotateY(var(--ry,0deg))] motion-reduce:[transform:none] max-[900px]:min-h-0 max-[900px]:grid-cols-1" data-tilt="1.5">
           <div className="z-[1] flex flex-col justify-center gap-1.5 px-[30px] py-7 max-[900px]:px-5 max-[900px]:pt-5 max-[900px]:pb-0">
             <span className="text-sm font-semibold text-muted">Your paper accounts</span>
-            <b className="text-[clamp(2rem,3.6vw,3.1rem)] leading-[1.05] font-bold tracking-[-.02em] text-fg tabular-nums">{inr(total)}</b>
+            <b className="text-3xl leading-[1.05] max-sm:text-2xl font-bold tracking-[-.02em] text-fg tabular-nums">{inr(total)}</b>
             <small className={`text-sm font-semibold ${tone(gain)}`}>{signed(gain)} since start · {d.accounts.length} accounts</small>
             <p className="mt-2.5 mb-0 max-w-[34ch] text-sm leading-normal text-fg-2">Each tower is one account, as tall as its money. Hover to lift it, click to open.</p>
           </div>

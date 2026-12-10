@@ -34,7 +34,7 @@ const KPI_FOOT = "text-xs text-muted";
 const GROUP = "min-w-0 rounded-2xl border border-gray-200 bg-white px-5 py-[18px] shadow-xs";
 const V_SUB = "ml-1 text-xs font-normal text-muted";
 /** a card title with an icon tile, like the <Pane> header */
-const CardHead = ({ icon, children }) => <div className="mb-3 flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-600"><Icon name={icon} size={18} /></span><h2 className="m-0 text-base font-bold text-gray-900">{children}</h2></div>;
+const CardHead = ({ icon, children }) => <div className="mb-3 flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-600"><Icon name={icon} size={18} /></span><h2 className="m-0 text-sm font-bold text-gray-900">{children}</h2></div>;
 
 function Waterfall({ steps }) {
   const max = Math.max(...steps.map((s) => s.hi), 1);
@@ -46,7 +46,7 @@ function Waterfall({ steps }) {
           <div className="relative h-[22px] rounded-md bg-grid max-sm:order-3 max-sm:col-span-full" aria-hidden="true" title={`${s.label}: ${s.amount}`}>
             <div className={`absolute top-[3px] bottom-[3px] min-w-[3px] rounded ${WF_BAR[s.kind]}`} style={{ left: `${(s.lo / max) * 100}%`, width: `${((s.hi - s.lo) / max) * 100}%` }} />
           </div>
-          <div className={`text-right font-semibold whitespace-nowrap ${s.final ? "text-lg" : "text-base"} ${s.kind === "gain" ? "up" : s.kind === "loss" ? "down" : ""}`} role="cell">{s.amount}</div>
+          <div className={`text-right font-semibold whitespace-nowrap ${s.final ? "text-base" : "text-sm"} ${s.kind === "gain" ? "up" : s.kind === "loss" ? "down" : ""}`} role="cell">{s.amount}</div>
         </div>
       ))}
     </div>
@@ -86,7 +86,7 @@ export default function MetricsGrid({ metrics: m, best = null, worst = null, equ
         {kpis.map((k) => (
           <div className="flex min-w-0 flex-col gap-2 overflow-hidden rounded-xl border border-t-[3px] border-gray-200 border-t-indigo-500 bg-white px-[18px] py-4" key={k.label}>
             <div className="flex items-center gap-2"><span className="grid size-7 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-600"><Icon name={k.icon} size={16} /></span><span className="text-sm font-medium text-muted">{k.label}</span></div>
-            <div className="text-2xl leading-[1.1] font-bold tracking-[-.02em] whitespace-nowrap tabular-nums">{k.value}</div>
+            <div className="text-xl leading-[1.1] font-bold tracking-[-.02em] whitespace-nowrap tabular-nums">{k.value}</div>
             {k.extra}
           </div>
         ))}
