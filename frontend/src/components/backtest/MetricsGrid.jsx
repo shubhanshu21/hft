@@ -22,7 +22,7 @@ export function moneySteps(m) {
   if (slip > 0.5) { steps.push({ label: "Slippage", short: "Slippage", hint: "worse fills than the quoted price", kind: "loss", lo: x - slip, hi: x, amount: signed(-slip) }); x -= slip; }
   if (tax > 0.5) {
     steps.push({ label: "Your money before income tax", short: "Before tax", kind: "base", lo: 0, hi: pre, amount: inr(pre) });
-    steps.push({ label: "Income tax", short: "Tax", hint: m.tax_mode === "strict" ? "strict crypto rule" : "31.2% as business income", kind: "loss", lo: pre - tax, hi: pre, amount: signed(-tax) });
+    steps.push({ label: "Income tax", short: "Tax", hint: m.tax_mode === "strict" ? "strict crypto rule" : "as per Indian law, see the table by year", kind: "loss", lo: pre - tax, hi: pre, amount: signed(-tax) });
   }
   steps.push({ label: "You keep", short: "You keep", kind: "total", lo: 0, hi: m.final_equity, amount: inr(m.final_equity), final: true });
   return steps;

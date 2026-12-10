@@ -17,7 +17,7 @@ export function tally(result, upto) {
 export function splitChange(result, at) {
   const start = result.metrics?.start_capital ?? result.equity[0];
   const change = result.equity[at] - start, sold = tally(result, at).profit, held = result.pos[at] ?? [];
-  const taxed = ["business", "strict"].includes(result.metrics?.tax_mode);
+  const taxed = !!result.tax || ["business", "strict"].includes(result.metrics?.tax_mode);
   if (!taxed) return { sold, open: change - sold, tax: 0, nOpen: held.length };
   const open = held.reduce((s, p) => { const c = result.bars?.[p.sym]?.[at]?.[3]; return s + (c != null ? p.q * (c - p.e) : 0); }, 0);
   return { sold, open, tax: change - sold - open, nOpen: held.length };

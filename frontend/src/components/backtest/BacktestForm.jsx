@@ -68,11 +68,11 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
   const since = strategy?.data?.from ?? (monthly ? "2023-01-01" : "2022-01-01");   // where this strategy's own data starts
   const [all, setAll] = useState(true);
   const [chosen, setChosen] = useState([]);
-  const [f, setF] = useState({ ...(openDates(saved, today()) ?? yearRange(THIS_YEAR)), capital: 100000, slippage_bp: 5, risk_pct: 2, max_positions: 3, leverage: 1, label: "", exposure: 1.5, tax: "business" });
+  const [f, setF] = useState({ ...(openDates(saved, today()) ?? yearRange(THIS_YEAR)), capital: 100000, slippage_bp: 5, risk_pct: 2, max_positions: 3, leverage: 1, label: "", exposure: 1.5, tax: "business", other_income: 0, swing: "capital_gains" });
   const [year, setYear] = useState(saved?.year ?? String(THIS_YEAR));       // "custom" once the dates are edited by hand
 
   useEffect(() => { const o = strategies.filter((s) => s.market === market); setPicked((w) => { const ok = w.filter((n) => o.some((s) => s.name === n)); return ok.length ? ok : o[0] ? [o[0].name] : []; });
-    setF((x) => ({ ...x, slippage_bp: market === "currency" ? 0 : 5 }));   // currency: costs include the real spread; futures margin is ~2-3%
+    setF((x) => ({ ...x, slippage_bp: market === "currency" ? 0 : 5, tax: market === "crypto" ? "business" : "law" }));   // currency: costs include the real spread; futures margin is ~2-3%
   }, [market, strategies]);
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -87,7 +87,7 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
     onSubmit({
       market, strategy: name, ...(many ? { strategies: picked } : {}), symbols: all ? strategy.symbols : chosen,
       start: f.start, end: f.end, capital: +f.capital, slippage_bp: market === "currency" ? 0 : +f.slippage_bp, risk_pct: +f.risk_pct, max_positions: +f.max_positions,
-      exposure: +f.exposure, tax: f.tax,
+      exposure: +f.exposure, tax: f.tax, other_income: +f.other_income || 0, swing: f.swing,
       label: f.label,   // exits, trailing stops and adding to winners are the strategy's own (the extra overrides were removed from the form)
     });
   };
@@ -187,13 +187,6 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
               <input id="exposure" type="number" min={strategy.exposure_min ?? 1} max={strategy.exposure_max ?? 3.8} step="0.1" value={f.exposure} onChange={set("exposure")} />
               <span className={HINT}>Leverage multiple (capped at 3.8x max per trade to protect against gap liquidation; tested at 3.8x).</span>
             </div>}
-            <div className={FIELD}><label htmlFor="tax">Tax rule</label>
-              <select id="tax" value={f.tax} onChange={(e) => setF((x) => ({ ...x, tax: e.target.value }))}>
-                <option value="business">Business income (Section 43(5)): full compounding, 31.2% year-end net</option>
-                <option value="none">No tax (before tax)</option>
-                <option value="strict">Strict crypto rule: 31.2% flat VDA tax (worst case)</option>
-              </select>
-              <span className={HINT}>Crypto perpetual futures treated as business income under Sec 43(5) allows continuous compounding.</span></div>
           </>) : gap ? (
             <div className={FIELD}><label htmlFor="exposure">Size (x the account)</label>
               <input id="exposure" type="number" min={strategy.exposure_min} max={strategy.exposure_max} step="0.5" value={f.exposure} onChange={set("exposure")} />
@@ -223,6 +216,36 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
           </>)}
         </div>
         <p className="rounded-lg border border-line bg-panel-2 px-3.5 py-3 text-sm leading-[1.6] text-fg-2 [&_b]:text-fg"><b>Real costs on every trade</b> (they cannot be switched off): {many ? "each strategy's own Upstox costs (intraday for results gap, delivery for the swing ones) plus the slippage set above." : STRATEGY_FEES[strategy?.name] ?? FEES[market] ?? "the strategy's own cost model."}</p>
+      </Panel>
+
+      <Panel step={3} title="Income tax (Indian law)">
+        <div className={GRID}>
+          <div className={FIELD}><label htmlFor="tax">Tax rule</label>
+            <select id="tax" value={f.tax} onChange={set("tax")}>
+              {crypto ? (<>
+                <option value="business">Business income, speculative (base case)</option>
+                <option value="strict">Strict crypto rule: 30% of every winning trade (worst case)</option>
+                <option value="nonspec">Business income, non-speculative (best case)</option>
+                <option value="none">No income tax (before tax)</option>
+              </>) : (<>
+                <option value="law">As per law</option>
+                <option value="none">No income tax (before tax)</option>
+              </>)}
+            </select>
+            <span className={HINT}>{crypto
+              ? "The law on crypto futures is not settled. Base case: taxed at your slab rate on the year's net profit, fees and funding deducted, a loss carried 4 years. Strict: 30% + cess on each winning trade, nothing deducted, losses ignored."
+              : "Intraday (results gap): your slab rate on the year's net profit, all costs incl. STT deducted, a loss only against later intraday profit for 4 years. Swing: 20% short-term (15% before 23 Jul 2024), 12.5% above Rs1.25L long-term, STT not deducted, a loss carried 8 years."}</span></div>
+          {f.tax !== "none" && <div className={FIELD}><label htmlFor="other">Your other yearly income (INR)</label>
+            <input id="other" type="number" min="0" max="1000000000" step="1000" value={f.other_income} onChange={set("other_income")} />
+            <span className={HINT}>Salary or other taxable income after its own deductions. It decides your slab; only the trading part of the tax is taken from the account.</span></div>}
+          {f.tax === "law" && !crypto && picked.some((n) => n !== "results_gap") && <div className={FIELD}><label htmlFor="swing">Swing trades taxed as</label>
+            <select id="swing" value={f.swing} onChange={set("swing")}>
+              <option value="capital_gains">Capital gains (usual)</option>
+              <option value="business">Business income (CBDT circular 2016 choice)</option>
+            </select>
+            <span className={HINT}>Business: slab rate, STT deductible, a loss can also cut other gains. Once chosen in a real return it must stay the same in later years.</span></div>}
+        </div>
+        <p className={HINT_P}>New tax regime, resident individual: slabs, 4% cess, surcharge, the Rs60k rebate (income up to Rs12L; not on swing gains from FY 2025-26), advance tax on 15 Jun / Sep / Dec / Mar with 1% a month interest when short. Tax rules as researched in Dec 2026. Confirm with a CA before filing.</p>
       </Panel>
 
       <div className="sticky bottom-[33px] z-[3] flex flex-wrap items-center gap-3.5 border-t border-line bg-page py-3 shadow-[0_-10px_18px_-12px_rgba(11,18,32,.18)] max-md:bottom-[62px]"><button className={`${BTN_MAIN} inline-flex min-h-[40px] items-center gap-2 rounded-xl px-[22px] py-2 text-sm`} type="submit" disabled={busy || !strategy?.supported}><Icon name="play" size={16} /> {busy ? "Running..." : "Run backtest"}</button><span className={NOTE}>Takes a few seconds to a minute; the result replays day by day.</span></div>

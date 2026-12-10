@@ -118,10 +118,30 @@ def summaries() -> list[dict]:
 
 
 def validate(body: dict) -> dict:
+    spec = _validate(body)
+    spec["params"] |= tax_params(body, spec["market"])
+    return spec
+
+
+def tax_params(body: dict, market: str) -> dict:
+    """Income tax choices (engine/backtest_tax.py): tax rule, the person's other yearly income, how swing trades are taxed."""
+    tax = str(body.get("tax") or ("business" if market == "crypto" else "law"))
+    if tax not in (("business", "nonspec", "strict", "none") if market == "crypto" else ("law", "none")):
+        raise ValueError("Unknown tax rule")
+    swing = str(body.get("swing") or "capital_gains")
+    if swing not in ("capital_gains", "business"):
+        raise ValueError("Swing trades are taxed as capital_gains or business")
+    other = float(body.get("other_income") or 0)
+    if not 0 <= other <= 1e9:
+        raise ValueError("Other income must be between 0 and 100 crore")
+    return {"tax": tax, "swing": swing, "other_income": other}
+
+
+def _validate(body: dict) -> dict:
     picked = body.get("strategies")
     if isinstance(picked, list) and len(set(map(str, picked))) > 1:   # several strategies as one account (2026-12-10)
         from engine import combined_backtest as CB
-        return CB.validate(body, validate)
+        return CB.validate(body, _validate)
     if isinstance(picked, list) and picked:
         body = {k: v for k, v in body.items() if k != "strategies"} | {"strategy": str(picked[0])}
     market, name = str(body.get("market", "")), str(body.get("strategy", ""))
@@ -136,9 +156,7 @@ def validate(body: dict) -> dict:
         if any(s not in row["symbols"] for s in chosen):
             raise ValueError("Coins must come from the list")
         p = {"symbols": chosen if (row.get("scalp") or name == "trend_breakout") else list(row["symbols"]), "slippage_bp": 0.0, "pyramid_pct": None,
-             "tax": {True: "strict", False: "none"}.get(body.get("tax", "business"), body.get("tax"))}
-        if p["tax"] not in ("strict", "business", "none"):
-            raise ValueError("Tax must be strict, business or none")
+             }
         lo, hi = LIMITS["capital"]; p["capital"] = float(body.get("capital", 100_000))
         if not lo <= p["capital"] <= hi:
             raise ValueError(f"capital must be between {lo} and {hi}")
@@ -554,7 +572,10 @@ def work(run: dict) -> None:
         p = run["params"]
         def progress(i, n):
             run["progress"] = round(i / n * 100)
-        run["result"] = run_strategy(run["market"], run["strategy"], p, progress)
+        crypto = run["market"] == "crypto"
+        run["result"] = run_strategy(run["market"], run["strategy"], p | {"tax": "none"} if crypto else p, progress)
+        from engine import backtest_tax                                    # income tax as per law, after the pre-tax run
+        backtest_tax.apply(run["result"], run["market"], run.get("strategies") or [run["strategy"]], p)
         try:                                                             # the strategy's own lines / RSI band / results days for the chart
             from engine.chart_overlays import overlays
             if run["market"] != "crypto":                             # calm_coins brings its own volatility band

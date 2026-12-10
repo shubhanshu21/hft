@@ -36,7 +36,7 @@ def bodies(account: str, capital: float) -> list[dict]:
     if account == "CRYPTO_DIP_REVERSAL":
         from markets.crypto.strategies.tf_5min.dip_reversal import strategy as dr
         return [{"market": "crypto", "strategy": "dip_reversal", "capital": capital, "exposure": 3.0, "symbols": list(dr.COINS),
-                 "tax": "business"}]
+                 "tax": "none"}]                                       # paper money is before tax
     if account == "RESULTS_GAP":
         from markets.equity.strategies.tf_daily.earnings_drift import strategy as ed
         from markets.equity.strategies.tf_intraday.results_gap import strategy as rg

@@ -7,6 +7,7 @@ import PriceChartPanel from "./PriceChartPanel.jsx";
 import HoldingsList from "./HoldingsList.jsx";
 import TradeFeed, { STRAT_NAME } from "./TradeFeed.jsx";
 import MetricsGrid from "../backtest/MetricsGrid.jsx";
+import TaxYears from "../backtest/TaxYears.jsx";
 import Icon from "../ui/Icon.jsx";
 import Sparkline from "../ui/Sparkline.jsx";
 import SettingsChips from "../analysis/SettingsChips.jsx";
@@ -73,6 +74,7 @@ export default function ReplayView({ result, title, blurb, params, live = false,
         const by = (f) => sells.length ? sells.reduce((a, b) => (f(b.pnl, a.pnl) ? b : a)) : null;
         return <MetricsGrid metrics={result.metrics} equity={result.equity} best={by((x, y) => x > y)} worst={by((x, y) => x < y)} />;
       })()}
+      <TaxYears tax={result.tax} />
       {!live && <PlayerControls sticky player={{ ...player, count }} summary={<><span>Up to <b>{longDate(result.days[player.cur])}</b></span><span><b>{totals.n}</b> trades · <b>{totals.wins}</b> won</span><span>Profit so far (before tax) <b className={tone(totals.profit)}>{signed(totals.profit)}</b></span><span>Fees + funding <b>{inr(totals.fees)}</b></span><span><b>{nOpen}</b> open now</span></>} />}
       <div className="grid items-start gap-[18px] @min-[1080px]/replay:grid-cols-[minmax(0,1fr)_400px]">
         <div className={STACK}>

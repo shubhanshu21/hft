@@ -22,6 +22,11 @@ test("after tax with nothing open: all of the gap is tax", () => {
   assert.deepEqual(splitChange(r, 1), { sold: 60, open: 0, tax: -20, nOpen: 0 });
 });
 
+test("equity tax as per law (result.tax present): the gap is tax (2026-12-10)", () => {
+  const r = { equity: [100, 140], events: [[], [sell(60)]], pos: [[], []], bars: {}, metrics: { start_capital: 100, tax_mode: "law_capital_gains" }, tax: { years: [] } };
+  assert.deepEqual(splitChange(r, 1), { sold: 60, open: 0, tax: -20, nOpen: 0 });
+});
+
 test("tax mode none behaves like no tax", () => {
   const r = { equity: [100, 105], events: [[], []], pos: [[], [{ sym: "A", q: 1, e: 10 }]], bars: { A: [null, [10, 15, 9, 15]] }, metrics: { start_capital: 100, tax_mode: "none" } };
   assert.deepEqual(splitChange(r, 1), { sold: 0, open: 5, tax: 0, nOpen: 1 });

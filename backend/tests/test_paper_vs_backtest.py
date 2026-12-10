@@ -117,7 +117,7 @@ class TestMatch(Base):
         self.assertIn("too few trading days", self.check("RESULTS_GAP", too_soon)["note"])
         b = P.bodies("CRYPTO_DIP_REVERSAL", 100_000)[0]
         from engine import backtest_api as api
-        self.assertEqual(api.validate(b | {"start": "2026-11-01", "end": "2026-11-18"})["params"]["tax"], "business")
+        self.assertEqual(api.validate(b | {"start": "2026-11-01", "end": "2026-11-18"})["params"]["tax"], "none")      # paper money is before tax (2026-12-10)
         self.assertEqual(P.bodies("EQUITY_BREAKOUT", 100_000), [])   # breakout removed 2026-12-10
         for aid in ("RESULTS_GAP", "CRYPTO_DIP_REVERSAL"):       # every body passes the website's own validation
             for body in P.bodies(aid, 100_000):
