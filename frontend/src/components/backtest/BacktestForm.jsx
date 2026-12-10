@@ -103,7 +103,7 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
             <MultiSelect id="strategy" value={picked} onToggle={pick} options={options.map((s) => ({ value: s.name, label: s.name, disabled: !s.supported }))} />
             {many ? <span className={HINT}>Tested as ONE account, like your live equity account: {picked.map((n) => SHARE_TEXT[n](picked, f.exposure)).join("; ")}.
               Each strategy's profit is added to the account (they do not compete for cash on a busy day).</span>
-              : strategy?.data && <span className={HINT}>Data: {strategy.data.text}{strategy.data.from && `, ${niceDate(strategy.data.from)} to ${niceDate(strategy.data.to)}`}.</span>}
+              : strategy?.data && <span className={HINT}>Data: {strategy.data.text}{strategy.data.from && `, ${niceDate(strategy.data.from)} to ${niceDate(strategy.data.to)}`}{strategy.data.last_trade && strategy.data.last_trade !== strategy.data.to && ` (last results-day gap-up ${niceDate(strategy.data.last_trade)})`}.</span>}
           </div>
         </div>
         <div className={`${GRID} mt-4 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]`}>

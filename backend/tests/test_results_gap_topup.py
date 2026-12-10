@@ -63,5 +63,30 @@ class BacktestCalendarTest(unittest.TestCase):
         self.assertEqual([t["symbol"] for t in r["trades"]], ["X"])
 
 
+class CheckedThroughTest(unittest.TestCase):
+    """2026-12-10: the table only has gap-up days, so its last row (26 Nov) looked like stale data in the quiet season;
+    topup() now records the last day it checked and the Backtest page shows that as the end of the data."""
+
+    def test_topup_records_the_last_day_checked_even_with_no_new_rows(self):
+        old = pd.DataFrame([{c: 0 for c in L.COLS} | {"sym": "X", "day": "2026-11-03"}])
+        ind = {"O": pd.DataFrame({"X": [1.0, 1.0, 1.0]}, index=DAYS), "C": pd.DataFrame({"X": [1.0, 1.0, 1.0]}, index=DAYS)}
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(L, "CHECKED", Path(tmp) / "checked.txt"), mock.patch.object(L, "load", return_value=old), \
+                mock.patch.object(L, "save") as save, mock.patch("markets.commodity.data._get_broker"), \
+                mock.patch("markets.equity.strategies.tf_daily.earnings_drift.strategy.cached_indicators", return_value=ind), \
+                mock.patch.object(S, "_results_days", return_value=set()), mock.patch.object(S, "market_panel", return_value=["X"]):
+            self.assertEqual(L.topup(), 0)
+            save.assert_not_called()
+            self.assertEqual(L.checked(), "2026-11-04")
+
+    def test_backtest_page_shows_checked_day_and_last_trade_day(self):
+        from engine import backtest_api as A
+        rows = pd.DataFrame({"day": ["2022-10-21", "2026-11-26"]})
+        with mock.patch.object(L, "load", return_value=rows), mock.patch.object(L, "checked", return_value="2026-12-09"):
+            self.assertEqual(A._rg_range(), {"from": "2022-10-21", "to": "2026-12-09", "last_trade": "2026-11-26"})
+        with mock.patch.object(L, "load", return_value=rows), mock.patch.object(L, "checked", return_value=None):
+            self.assertEqual(A._rg_range()["to"], "2026-11-26")      # never checked yet: the last row is all we know
+
+
 if __name__ == "__main__":
     unittest.main()

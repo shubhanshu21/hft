@@ -55,11 +55,13 @@ def universe(market: str) -> list[str]:
 
 
 def _rg_range() -> dict:
-    """First and last results day in results_gap's saved 5-minute table (the Backtest page shows what data a strategy runs on)."""
+    """results_gap's data range for the Backtest page: first row, the last day the nightly top-up checked (the table only has
+    gap-up days, so its last row can be weeks old in a quiet season) and that last row (`last_trade`)."""
     try:
         from markets.equity.strategies.tf_intraday.results_gap import liquid_days
         d = liquid_days.load()["day"]
-        return {"from": str(d.min())[:10], "to": str(d.max())[:10]}
+        last = str(d.max())[:10]
+        return {"from": str(d.min())[:10], "to": max(liquid_days.checked() or last, last), "last_trade": last}
     except Exception:
         return {"from": None, "to": None}
 

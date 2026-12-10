@@ -19,6 +19,7 @@ import pandas as pd
 from core.paths import ARCHIVE_ROOT
 
 PATH = ARCHIVE_ROOT / "nse" / "results_gap_liquid_days_v2.pkl"      # v2 (2026-10-29): + v_pre / moved_pre (09:15-09:30 only, no look-ahead)
+CHECKED = PATH.with_name("results_gap_liquid_days_checked.txt")   # last day topup() looked at (rows exist only for gap-up days)
 COLS = ["sym", "day", "xgap", "o915", "c925", "o930", "h930", "l930", "v930", "c1520", "turn20", "v_pre", "moved_pre"]
 
 
@@ -112,12 +113,17 @@ def topup() -> int:
     new = new_rows(ind["O"], ind["C"], hit, S.market_panel(), old["day"].max(), fetch)
     if new:
         save(pd.concat([old, pd.DataFrame(new, columns=COLS)], ignore_index=True).drop_duplicates(["sym", "day"]).sort_values(["day", "sym"]).reset_index(drop=True))
+    CHECKED.write_text(days[-1])
     return len(new)
 
 
 def save(df: pd.DataFrame) -> None:
     PATH.parent.mkdir(parents=True, exist_ok=True)
     df.to_pickle(PATH)
+
+
+def checked() -> str | None:
+    return CHECKED.read_text().strip() if CHECKED.exists() else None
 
 
 def load() -> pd.DataFrame | None:
