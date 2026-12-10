@@ -1,21 +1,25 @@
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
-/* Tailwind (2026-12-10, user: "use tailwind css"). No Preflight: the older hand-written styles keep their own base, and they all sit in
-   the "legacy" layer, below Tailwind's utilities -- so a utility class always wins where a component uses one. New and rewritten
-   components use utilities; the older page internals still read the legacy files until they are moved over. */
-@layer theme, legacy, components, utilities;
+/* Tailwind (2026-12-10, user: "use tailwind css"). Every component styles itself with utility classes; this file holds only the colour
+   names, the animations and the base look of plain elements (body, headings, buttons, inputs). No Preflight: the base layer below sets
+   the few element defaults the site relies on, so never use a whole-box border style such as `border-dashed` (it would also draw the
+   browser's 3px default border on the other sides -- tests/tailwind_rules.test.mjs checks this); write [border-top:1px_dashed_...]. */
+@layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
-@import "./tokens.css" layer(legacy);
-@import "./base.css" layer(legacy);
-@import "./layout.css" layer(legacy);
-@import "./components.css" layer(legacy);
-@import "./forms.css" layer(legacy);
-@import "./showcase.css" layer(legacy);
-@import "./refresh.css" layer(legacy);
-@import "./today.css" layer(legacy);
-@import "./shell.css" layer(legacy);
-@import "./depth.css" layer(legacy);
 @import "tailwindcss/utilities.css" layer(utilities);
 @source "../";
+
+/* The site's own colour names as Tailwind colours (text-muted, border-line, bg-panel-2, text-gain ...): they read the :root variables
+   below, so one place still sets every colour. */
+@theme inline {
+  --color-fg: var(--fg); --color-fg-2: var(--fg-2); --color-muted: var(--muted);
+  --color-line: var(--line); --color-line-strong: var(--line-strong);
+  --color-panel: var(--panel); --color-panel-2: var(--panel-2); --color-page: var(--bg); --color-grid: var(--grid);
+  --color-accent: var(--accent); --color-accent-hover: var(--accent-hover); --color-accent-bg: var(--accent-bg);
+  --color-gain: var(--gain); --color-loss: var(--loss); --color-gain-bg: var(--gain-bg); --color-loss-bg: var(--loss-bg);
+}
+/* gain / loss text colour, set by lib/format.js tone() all over the site */
+@utility up { color: var(--gain); }
+@utility down { color: var(--loss); }
 
 @theme {
   --font-sans: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -23,14 +27,57 @@
   --color-navy-800: #1d1f4b;
   --animate-tape: tape 40s linear infinite;
   @keyframes tape { from { transform: translateX(0) } to { transform: translateX(-50%) } }
+  --animate-blink: blink 2.2s infinite;
+  @keyframes blink { 50% { opacity: .25 } }
+  --animate-flash: flash 1.6s ease-out;
+  @keyframes flash { 0% { background: var(--gain-bg) } 100% { background: transparent } }
+  --animate-fade-in: fadein .9s ease both;
+  @keyframes fadein { from { opacity: 0 } to { opacity: 1 } }
+  --animate-donut: donut 1.4s cubic-bezier(.2,.8,.2,1) both;
+  @keyframes donut { from { stroke-dasharray: 0 1000 } }
+  --animate-grow-x: grow-x 1.3s .3s cubic-bezier(.2,.8,.2,1) both;
+  @keyframes grow-x { from { transform: scaleX(0) } }
+  --animate-draw-in: draw-in 1.6s .2s cubic-bezier(.6,.1,.2,1) both;
+  @keyframes draw-in { from { stroke-dasharray: 2000; stroke-dashoffset: 2000 } to { stroke-dasharray: 2000; stroke-dashoffset: 0 } }
+  --animate-rise: rise .38s cubic-bezier(.2,.7,.2,1) both;
+  @keyframes rise { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
 }
 
-/* The reference theme's colours for the older styles too: indigo accent, cool grey page, Inter. Unlayered, so it beats every legacy
-   :root block; account colours (crypto violet, equity green) and gain/loss stay as they were. */
+/* The reference theme (2026-12-10): indigo accent, cool grey page, Inter. Light only (the user's rule): no dark block. Account colours
+   live in lib/overview.js (crypto violet, equity green). */
 :root{
-  --bg:#f5f6fa; --panel:#fff; --panel-2:#f9fafb; --line:#e5e7eb; --line-strong:#d1d5db;
+  color-scheme:light;
+  --bg:#f5f6fa; --panel:#fff; --panel-2:#f9fafb; --line:#e5e7eb; --line-strong:#d1d5db; --grid:#eef1f5;
   --fg:#111827; --fg-2:#374151; --muted:#6b7280;
   --accent:#4f46e5; --accent-hover:#4338ca; --accent-bg:#eef2ff;
+  --gain:#00a36c; --loss:#e5484d; --gain-bg:#e3f7ee; --loss-bg:#fde8e8;
   --radius:14px; --radius-sm:8px;
   --font-ui:var(--font-sans); --font-num:var(--font-sans);
+}
+
+/* Plain elements. A utility class on the element always wins over these. */
+@layer base {
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;padding:0;background:var(--bg);color:var(--fg);font-family:var(--font-ui);letter-spacing:.002em;
+    font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+  #root{min-height:100%}
+  h1{margin:0;font-size:1.25rem;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+  h2{margin:0 0 12px;font-size:1rem;font-weight:600;letter-spacing:-.005em;color:var(--fg)}
+  a{color:var(--accent)}
+  svg{display:block;width:100%;height:auto}
+  svg text{font-family:var(--font-num);font-size:.75rem;fill:var(--muted)}
+  button,select,input[type=text],input[type=number],input[type=date],input[type=password]{font:inherit;font-size:.875rem;color:var(--fg);
+    background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:8px 12px;min-height:38px;
+    transition:border-color .15s,background .15s,box-shadow .15s}
+  input{font-family:inherit}
+  select{padding-right:30px}
+  button{cursor:pointer;font-weight:500}
+  button:hover:not(:disabled){background:var(--panel-2);border-color:var(--muted)}
+  input:hover,select:hover{border-color:var(--muted)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:none;box-shadow:0 0 0 3px var(--accent-bg),0 0 0 1px var(--accent)}
+  input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;min-height:0}
+  ::selection{background:var(--accent-bg)}
+  @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none !important}}
 }

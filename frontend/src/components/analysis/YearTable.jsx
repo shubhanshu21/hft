@@ -1,5 +1,6 @@
 import Panel from "../ui/Panel.jsx";
 import { inr, pct, tone } from "../../lib/format.js";
+import { TABLE, TABLE_WRAP } from "../../lib/ui.js";
 
 /** One row per calendar year of the run: money at the start and end, the change, and that year's own worst fall from a high
  *  (2026-10-24 -- the good and bad years at a glance, instead of checking them by hand). */
@@ -13,8 +14,8 @@ export default function YearTable({ result, start }) {
   });
   return (
     <Panel title="Year by year">
-      <div className="table-wrap">
-        <table className="trades-table">
+      <div className={TABLE_WRAP}>
+        <table className={TABLE}>
           <thead><tr><th>Year</th><th>Start</th><th>End</th><th>Change</th><th>Worst fall in the year</th></tr></thead>
           <tbody>{rows.map((r) => {
             const ch = (r.to / r.from - 1) * 100;

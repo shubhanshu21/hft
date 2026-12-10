@@ -24,5 +24,5 @@ export default function DrawdownChart({ result, upto }) {
     s.setData(dd.map((v, i) => ({ time: calendar[i], value: v })));
     if (!api.current.fitted) { api.current.fitted = true; chart.timeScale().setVisibleLogicalRange({ from: -1, to: calendar.length + 1 }); }
   }, [result, upto, calendar]);
-  return <div ref={box} className="tv-box" />;
+  return <div ref={box} className="w-full min-w-0 overflow-hidden rounded-lg" />;
 }

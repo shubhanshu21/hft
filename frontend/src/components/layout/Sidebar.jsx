@@ -9,7 +9,7 @@ export default function Nav({ page }) {
       <nav aria-label="Pages" className="inline-flex gap-1 rounded-xl bg-gray-100 p-1 max-md:flex max-md:w-full max-md:bg-transparent max-md:p-0">
         {NAV.map(([key, label, icon]) => (
           <a key={key} href={`#/${key}`} aria-current={page === key ? "page" : undefined}
-            className={`flex items-center gap-2 rounded-lg px-4 py-2 text-[15px] font-semibold no-underline transition-colors max-md:flex-1 max-md:flex-col max-md:gap-1 max-md:px-1 max-md:py-1.5 max-md:text-[11px]
+            className={`flex items-center gap-2 rounded-lg px-4 py-2 text-base font-semibold no-underline transition-colors max-md:flex-1 max-md:flex-col max-md:gap-1 max-md:px-1 max-md:py-1.5 max-md:text-xs
               ${page === key ? "bg-white text-indigo-700 shadow-sm ring-1 ring-gray-200 max-md:bg-indigo-50 max-md:shadow-none max-md:ring-0" : "text-gray-600 hover:bg-white/70 hover:text-gray-900"}`}>
             <Icon name={icon} size={17} />{label}</a>
         ))}

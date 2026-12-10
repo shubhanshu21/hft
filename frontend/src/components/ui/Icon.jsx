@@ -21,7 +21,7 @@ const P = {
 };
 export default function Icon({ name, size = 18, className = "" }) {
   return (
-    <svg className={`icon ${className}`} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"
+    <svg className={`inline-block shrink-0 align-middle ${className}`} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ width: size, height: size }}>{P[name]}</svg>
   );
 }

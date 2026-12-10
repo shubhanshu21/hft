@@ -18,7 +18,7 @@ export default function Sparkline({ values, bench = null, height = 48, color = n
   const line = pt(a);
   const yBase = baseline != null ? H - 4 - ((baseline - lo) / span) * (H - 8) : H;
   return (
-    <svg className={`spark ${className}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={color ? { height, color } : { height }} aria-hidden="true">
+    <svg className={className} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={color ? { height, color } : { height }} aria-hidden="true">
       <defs><linearGradient id={`g${id}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity=".28" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
       {baseline != null && <line x1="0" x2={W} y1={yBase} y2={yBase} stroke="currentColor" strokeOpacity=".35" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />}
       {fill && <polygon points={`0,${H} ${line.join(" ")} ${W},${H}`} fill={`url(#g${id})`} />}

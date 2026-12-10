@@ -2,15 +2,16 @@ import { longDate, shortDate, signed, tone, price, whyText } from "../../lib/for
 import { heldText, qtyHeader, qtyText, unitNoun } from "../../lib/replay.js";
 import Pager from "../ui/Pager.jsx";
 import { usePaged } from "../../hooks/usePaged.js";
+import { CLICK_ROWS, NONE, TABLE, TABLE_WRAP } from "../../lib/ui.js";
 
 /** The trades of the chosen symbol as a table: when bought, when sold, prices, profit after fees. */
 export default function SymbolTrades({ trades, days, onSelect, result }) {
   const paged = usePaged(trades, 10);
   const oneQty = !!result?.lots;           // futures results: a position is always sold whole, so one quantity column
-  if (!trades.length) return <div className="none">The strategy has not traded this {unitNoun(result)}{trades.length === 0 ? " yet" : ""}.</div>;
+  if (!trades.length) return <div className={NONE}>The strategy has not traded this {unitNoun(result)}{trades.length === 0 ? " yet" : ""}.</div>;
   return (
-    <div className="table-wrap">
-      <table className="trades-table clickable">
+    <div className={TABLE_WRAP}>
+      <table className={`${TABLE} ${CLICK_ROWS}`}>
         <thead><tr><th>Bought / shorted</th><th>{qtyHeader(result)}</th><th>Price</th><th>Sold / covered</th>{!oneQty && <th>{qtyHeader(result)}</th>}<th>Price</th><th>Held</th><th>Profit</th><th>Why it ended</th></tr></thead>
         <tbody>
           {paged.rows.map((t, k) => (

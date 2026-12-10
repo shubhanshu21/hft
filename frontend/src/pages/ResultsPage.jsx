@@ -6,6 +6,8 @@ import { clearRuns, deleteRun, getRun, getSample, listRuns, listSamples, renameR
 import { go } from "../hooks/useHashRoute.js";
 import { defaultRunKey, groupRuns } from "../lib/runs.js";
 import { filterItems } from "../lib/palette.js";
+import PageHead from "../components/ui/PageHead.jsx";
+import { BTN_DANGER, BTN_MAIN, CARD, ERROR, LINK_BTN, NONE, NOTE, NOTE_SM, RUN_TITLE, STACK, runItem } from "../lib/ui.js";
 
 const title = (r) => r.label || `${r.strategy} on ${r.market}`;
 const dates = (r) => `${r.params?.start ?? ""} → ${r.params?.end ?? ""}`;
@@ -55,46 +57,45 @@ export default function ResultsPage({ runId }) {
   };
 
   const list = (
-    <Pane icon="inbox" title="Saved results" meta={`${saved.length}`} className="runs-pane" actions={<a href="#/new" className="run-new"><Icon name="play" size={13} /> New</a>}>
-      <div className="runs-search"><Icon name="search" size={15} /><input type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by strategy, market, date" aria-label="Filter saved results" /></div>
+    <Pane icon="inbox" title="Saved results" meta={`${saved.length}`} className="max-h-full w-full" bodyClass="overflow-y-auto px-2.5 pt-2.5 pb-3 max-[1100px]:max-h-[300px]" actions={<a href="#/new" className="inline-flex items-center gap-1.5 rounded-lg bg-accent-bg px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-accent no-underline hover:bg-[color-mix(in_srgb,var(--accent-bg)_70%,var(--accent)_12%)]"><Icon name="play" size={13} /> New</a>}>
+      <div className="mb-2 flex items-center gap-2 rounded-[9px] border border-line px-2.5 text-muted"><Icon name="search" size={15} /><input className="min-h-[34px] min-w-0 flex-1 border-0 bg-transparent px-0 py-2 shadow-none focus-visible:shadow-none" type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by strategy, market, date" aria-label="Filter saved results" /></div>
       {groups.map((g) => (
-        <div key={g.label} className="runs-group">
-          <div className="rg-h">{g.label}</div>
+        <div key={g.label}>
+          <div className="px-1.5 pt-2.5 pb-1 text-xs font-bold text-muted">{g.label}</div>
           {g.items.map((it) => {
             const r = it.run, ret = r?.metrics?.return_pct;
             return (
-              <a key={it.key} href={`#/results/${it.key}`} className={`run-item${it.key === key ? " on" : ""}`}>
-                <span className="ri-t">{r ? title(r) : `Example: ${it.sample.title}`}<small>{r ? `${r.market} · ${dates(r)}` : "shipped example"}</small></span>
+              <a key={it.key} href={`#/results/${it.key}`} className={runItem(it.key === key)}>
+                <span className={RUN_TITLE}>{r ? title(r) : `Example: ${it.sample.title}`}<small>{r ? `${r.market} · ${dates(r)}` : "shipped example"}</small></span>
                 {ret != null && <b className={ret >= 0 ? "up" : "down"}>{ret >= 0 ? "+" : ""}{Math.round(ret)}%</b>}
               </a>);
           })}
         </div>
       ))}
-      {!groups.length && <p className="none">{q ? `Nothing matches "${q}".` : "No results yet. Run a backtest to see one here."}</p>}
+      {!groups.length && <p className={`m-0 ${NONE}`}>{q ? `Nothing matches "${q}".` : "No results yet. Run a backtest to see one here."}</p>}
       {saved.length > 0 && (confirm === "all"
-        ? <div className="runs-danger"><span className="note">Delete all {saved.length} saved results? This cannot be undone.</span><button type="button" className="danger" onClick={() => remove("all")}>Yes, clear all</button><button type="button" onClick={() => setConfirm(null)}>Cancel</button></div>
-        : <button type="button" className="linkish danger-text runs-clear" onClick={() => setConfirm("all")}>Clear all saved results…</button>)}
+        ? <div className="mt-2.5 flex flex-wrap items-center gap-1.5"><span className={NOTE_SM}>Delete all {saved.length} saved results? This cannot be undone.</span><button type="button" className={BTN_DANGER} onClick={() => remove("all")}>Yes, clear all</button><button type="button" onClick={() => setConfirm(null)}>Cancel</button></div>
+        : <button type="button" className={`${LINK_BTN} mx-1.5 mt-3 text-xs text-loss hover:text-loss`} onClick={() => setConfirm("all")}>Clear all saved results…</button>)}
     </Pane>
   );
 
   return (
-    <div className="research">
-      <div className="research-list">{list}</div>
-      <div className="research-main">
-        <div className="research-head">
-          <div className="rh-t"><h1>{loaded?.title ?? "Research"}</h1>{current && <span className="ah-s">{current.strategy} · {current.market} · {dates(current)}</span>}</div>
-          {current && <div className="rh-a">
+    <div className="grid grid-cols-[300px_minmax(0,1fr)] items-start gap-4 max-[1100px]:grid-cols-1">
+      <div className="sticky top-[140px] flex max-h-[calc(100vh-190px)] max-[1100px]:static max-[1100px]:max-h-none">{list}</div>
+      <div className="min-w-0">
+        <PageHead title={loaded?.title ?? "Research"} sub={current && `${current.strategy} · ${current.market} · ${dates(current)}`}>
+          {current && <>
             {naming == null
               ? <button type="button" onClick={() => setNaming(current.label ?? "")}>Rename</button>
-              : <><input type="text" maxLength={60} value={naming} onChange={(e) => setNaming(e.target.value)} placeholder="e.g. 3x, last 12 months" aria-label="Name" /><button type="button" className="main" onClick={saveName}>Save name</button><button type="button" onClick={() => setNaming(null)}>Cancel</button></>}
+              : <><input className="w-[200px] min-w-0" type="text" maxLength={60} value={naming} onChange={(e) => setNaming(e.target.value)} placeholder="e.g. 3x, last 12 months" aria-label="Name" /><button type="button" className={BTN_MAIN} onClick={saveName}>Save name</button><button type="button" onClick={() => setNaming(null)}>Cancel</button></>}
             {confirm === "one"
-              ? <><span className="note">Delete this result?</span><button type="button" className="danger" onClick={() => remove("one")}>Yes, delete</button><button type="button" onClick={() => setConfirm(null)}>Cancel</button></>
+              ? <><span className={NOTE}>Delete this result?</span><button type="button" className={BTN_DANGER} onClick={() => remove("one")}>Yes, delete</button><button type="button" onClick={() => setConfirm(null)}>Cancel</button></>
               : <button type="button" onClick={() => setConfirm("one")}>Delete</button>}
-          </div>}
-        </div>
-        {error && <div className="panel error" role="alert">{error}</div>}
-        {!loaded && !error && <div className="panel none">{key ? "Loading..." : "No results yet. Run a backtest to see one here."}</div>}
-        {loaded && <div className="wrap"><ReplayView key={key} result={loaded.result} title={loaded.title} blurb={loaded.blurb} params={loaded.params} fileName={`trades_${key.replace("sample:", "")}.csv`} /></div>}
+          </>}
+        </PageHead>
+        {error && <div className={`${CARD} ${ERROR}`} role="alert">{error}</div>}
+        {!loaded && !error && <div className={`${CARD} text-sm text-muted`}>{key ? "Loading..." : "No results yet. Run a backtest to see one here."}</div>}
+        {loaded && <div className={STACK}><ReplayView key={key} result={loaded.result} title={loaded.title} blurb={loaded.blurb} params={loaded.params} fileName={`trades_${key.replace("sample:", "")}.csv`} /></div>}
       </div>
     </div>
   );

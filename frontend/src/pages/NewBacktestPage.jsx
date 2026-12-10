@@ -5,6 +5,8 @@ import ReplayView from "../components/replay/ReplayView.jsx";
 import { getRun, listRuns, listStrategies, startRun } from "../api/client.js";
 import { go } from "../hooks/useHashRoute.js";
 import Pane from "../components/ui/Pane.jsx";
+import PageHead from "../components/ui/PageHead.jsx";
+import { CARD, NONE, RUN_TITLE, STACK, runItem } from "../lib/ui.js";
 
 export default function NewBacktestPage() {
   const [strategies, setStrategies] = useState(null);
@@ -39,26 +41,26 @@ export default function NewBacktestPage() {
 
   const busy = run && (run.status === "queued" || run.status === "running");
   return (
-    <div className="builder">
-      <div className="builder-main">
-        <div className="research-head"><div className="rh-t"><h1>Backtest builder</h1><span className="ah-s">Pick a strategy, set the money and dates, and replay the result day by day with real costs.</span></div></div>
-        <div className="wrap">
+    <div className="grid grid-cols-[minmax(0,1fr)_320px] items-start gap-4 max-[1100px]:grid-cols-1">
+      <div className="min-w-0">
+        <PageHead title="Backtest builder" sub="Pick a strategy, set the money and dates, and replay the result day by day with real costs." />
+        <div className={STACK}>
           <RunStatus run={run} error={error} />
           {busy && run.result?.days?.length > 0 && <ReplayView live result={run.result} title={`${run.strategy} on ${run.market}`} blurb="Live: trades, candles and account value appear as the backtest runs." />}
-          {!strategies && !error && <div className="panel none">Loading strategies...</div>}
+          {!strategies && !error && <div className={`${CARD} text-sm text-muted`}>Loading strategies...</div>}
           {strategies && <BacktestForm strategies={strategies} onSubmit={submit} busy={busy} />}
         </div>
       </div>
-      <aside className="builder-side">
+      <aside className="sticky top-[140px] flex flex-col gap-4 max-[1100px]:static">
         <Pane icon="inbox" title="Recent results" meta="click to open">
-          {!recent.length ? <p className="none">Your finished backtests will be listed here.</p> : recent.map((r) => {
+          {!recent.length ? <p className={`m-0 ${NONE}`}>Your finished backtests will be listed here.</p> : recent.map((r) => {
             const ret = r.metrics?.return_pct;
-            return <a key={r.id} href={`#/results/${r.id}`} className="run-item"><span className="ri-t">{r.label || `${r.strategy} on ${r.market}`}<small>{r.params?.start} → {r.params?.end}</small></span>
+            return <a key={r.id} href={`#/results/${r.id}`} className={runItem(false)}><span className={RUN_TITLE}>{r.label || `${r.strategy} on ${r.market}`}<small>{r.params?.start} → {r.params?.end}</small></span>
               {ret != null && <b className={ret >= 0 ? "up" : "down"}>{ret >= 0 ? "+" : ""}{Math.round(ret)}%</b>}</a>;
           })}
         </Pane>
         <Pane icon="sparkle" title="How these backtests work">
-          <ul className="howlist">
+          <ul className="m-0 flex flex-col gap-2.5 pl-[18px] text-sm leading-normal text-fg-2 [&_b]:text-fg">
             <li><b>Real costs, always.</b> Brokerage, taxes, exchange fees and slippage are charged on every trade and can't be switched off.</li>
             <li><b>Honest fills.</b> A stop that the price jumps past is filled at the next price, not at the stop.</li>
             <li><b>Same code as paper trading.</b> Each strategy's backtest runs the rules its live paper engine uses.</li>

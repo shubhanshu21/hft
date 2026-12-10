@@ -1,3 +1,4 @@
+import { CHIP, WARN_PILL } from "../../lib/ui.js";
 /** The settings a run used, so a result is never read without them. */
 export default function SettingsChips({ params }) {
   if (!params) return null;
@@ -60,9 +61,9 @@ export default function SettingsChips({ params }) {
     ["Add to winners", params.pyramid_pct == null ? "strategy default" : params.pyramid_pct ? `at +${params.pyramid_pct}%` : "never"],
   ];
   return (
-    <div className="settings">
-      {items.map(([k, v]) => <span key={k} className="chip static"><span className="k">{k}</span> {v}</span>)}
-      {params.risk_pct > 3 && <span className="warn inline">High risk per trade: profits and losses are both magnified.</span>}
+    <div className="flex flex-wrap items-center gap-1.5">
+      {items.map(([k, v]) => <span key={k} className={`${CHIP} cursor-default`}><span className="mr-[3px] text-xs font-bold text-muted">{k}</span> {v}</span>)}
+      {params.risk_pct > 3 && <span className={WARN_PILL}>High risk per trade: profits and losses are both magnified.</span>}
     </div>
   );
 }

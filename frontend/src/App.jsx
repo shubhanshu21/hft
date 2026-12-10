@@ -19,13 +19,14 @@ export default function App() {
   useEffect(() => installTilt(), []);                            // cards marked data-tilt lean toward the pointer
   const here = NAV.find(([key]) => key === page)?.[1] ?? "Research";
   return (
-    <div className="app flex min-h-screen flex-col bg-(--bg)">
+    <div className="flex min-h-screen flex-col bg-(--bg)">
       <TopBar onSearch={() => setSearching(true)} />
       <Nav page={page} />
-      <main className="page min-w-0 flex-1 px-8 pt-5 pb-8 max-md:px-3 max-md:pb-24">
+      <main className="mx-auto w-full max-w-[1680px] min-w-0 flex-1 px-8 pt-5 pb-8 max-md:px-3 max-md:pb-24">
         <nav aria-label="Breadcrumb" className="mb-1.5 flex items-center gap-1.5 text-sm text-gray-500"><a href="#/today" className="text-gray-500 no-underline hover:text-gray-900">HFT Lab</a><span aria-hidden="true">›</span><span aria-current="page" className="font-medium text-gray-800">{here}</span></nav>
-        <Suspense fallback={<p className="none">Loading…</p>}>
-          <div className="page-in" key={`${page}/${id ?? ""}`}>
+        <Suspense fallback={<p className="py-2 text-sm text-muted">Loading…</p>}>
+          {/* each page rises in on arrival, its first blocks a beat apart */}
+          <div className="motion-safe:[&>*]:animate-rise [&>*:nth-child(2)]:[animation-delay:.04s] [&>*:nth-child(3)]:[animation-delay:.08s] [&>*:nth-child(4)]:[animation-delay:.12s]" key={`${page}/${id ?? ""}`}>
           {page === "today" ? <TodayPage /> : page === "new" ? <NewBacktestPage /> : page === "paper" ? <PaperPage accountId={id} /> :
             <ResultsPage runId={id ? decodeURIComponent(id) : undefined} />}
           </div>

@@ -7,6 +7,7 @@ import PriceChart from "../charts/PriceChart.jsx";
 import SymbolTrades from "./SymbolTrades.jsx";
 import { qtyText, followedSymbol, symbolsWithBars, tradesBySymbol } from "../../lib/replay.js";
 import { signed, tone } from "../../lib/format.js";
+import { CHECK, ROW, chipBtn } from "../../lib/ui.js";
 
 /** Candlesticks of one symbol with all of the strategy's trades in it, plus a chip per symbol (trade count and profit) to switch. */
 export default function PriceChartPanel({ result, at, focus, onSelect, controls = null }) {
@@ -43,25 +44,25 @@ export default function PriceChartPanel({ result, at, focus, onSelect, controls 
 
   return (
     <Panel>
-      <div ref={fsBox} className="chart-fs">
-      <div className="chart-head">
-        <h2>{sym} · {c4 ? "4-hour" : "daily"} candles: price and every trade taken <span className="hint-inline">drag to move, scroll to zoom</span></h2>
-        <div className="row-flex">
-          <span className="legend"><span className="acc">&#9650; buy</span>{c4 && <span className="acc">&#9660; short</span>}<span className="up">{c4 ? "sell / cover, profit" : "▼ sell, profit"}</span><span className="down">{c4 ? "sell / cover, loss" : "▼ sell, loss"}</span></span>
-          {!c4 && <label className="note check" htmlFor="showvol"><input id="showvol" type="checkbox" checked={showVolume} onChange={(e) => toggleVolume(e.target.checked)} /> Volume</label>}
+      <div ref={fsBox} className="[&:fullscreen]:overflow-auto [&:fullscreen]:bg-panel [&:fullscreen]:px-5 [&:fullscreen]:py-4">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="m-0 text-base font-bold text-gray-900">{sym} · {c4 ? "4-hour" : "daily"} candles: price and every trade taken <span className="ml-2 text-sm font-normal text-muted">drag to move, scroll to zoom</span></h2>
+        <div className={ROW}>
+          <span className="flex gap-3 text-xs text-muted"><span className="text-accent">&#9650; buy</span>{c4 && <span className="text-accent">&#9660; short</span>}<span className="up">{c4 ? "sell / cover, profit" : "▼ sell, profit"}</span><span className="down">{c4 ? "sell / cover, loss" : "▼ sell, loss"}</span></span>
+          {!c4 && <label className={CHECK} htmlFor="showvol"><input id="showvol" type="checkbox" checked={showVolume} onChange={(e) => toggleVolume(e.target.checked)} /> Volume</label>}
           <button type="button" onClick={() => setFitKey(fitKey + 1)}>Reset zoom</button>
           <button type="button" onClick={toggleFull} title="Full screen (Esc to leave)">{full ? "Exit full screen" : "Full screen"}</button>
         </div>
       </div>
       {full && controls}                                  {/* the Play controls, only in full screen (the page has its own above) */}
-      <div className="chips" role="group" aria-label="Choose what to show on the chart">
-        <button type="button" className={`chip ${picked === "" ? "on" : ""}`} onClick={() => setPicked("")}>Follow the trade</button>
+      <div className="mb-2.5 flex max-h-[104px] flex-wrap gap-1.5 overflow-y-auto" role="group" aria-label="Choose what to show on the chart">
+        <button type="button" className={chipBtn(picked === "")} onClick={() => setPicked("")}>Follow the trade</button>
         {sorted.map((s) => {
           const t = trades[s] ?? [];
           const p = t.reduce((a, x) => a + (x.pnl ?? 0), 0);
           return (
-            <button type="button" key={s} className={`chip ${picked === s ? "on" : ""}`} onClick={() => setPicked(s)}>
-              {s} <span className="count">{t.length}</span> <span className={tone(p)}>{t.length ? signed(p) : ""}</span>
+            <button type="button" key={s} className={chipBtn(picked === s)} onClick={() => setPicked(s)}>
+              {s} <span className="text-muted">{t.length}</span> <span className={tone(p)}>{t.length ? signed(p) : ""}</span>
             </button>
           );
         })}

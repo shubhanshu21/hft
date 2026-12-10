@@ -2,7 +2,7 @@ import { useOverview } from "../../hooks/useOverview.js";
 import { tickerItems } from "../../lib/overview.js";
 import { inr, signed } from "../../lib/format.js";
 
-const BOX = "group min-w-0 flex-1 overflow-hidden whitespace-nowrap text-[13px] font-semibold text-slate-300 mask-x-from-90% mask-x-to-100%";
+const BOX = "group min-w-0 flex-1 overflow-hidden whitespace-nowrap text-sm font-semibold text-slate-300 mask-x-from-90% mask-x-to-100%";
 
 /** The scrolling price tape in the top bar: total, each paper account, each open trade. Pauses on hover. */
 export default function Ticker() {

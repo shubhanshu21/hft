@@ -6,6 +6,9 @@ import { inr } from "../../lib/format.js";
 /** Desk hero (2026-11-18 "3D Desk"): one glowing tower per paper account, height = its value, slowly orbiting. Hover lifts a tower and
  *  highlights its label; click opens the account. Still when the viewer asks for reduced motion; renders nothing (onFail) without WebGL.
  *  Only this file imports three.js, and the Desk loads it lazily, so the other pages never download it. */
+/** the 3D view's box; also the empty box shown while three.js loads */
+export const TOWERS = "relative h-full min-h-[320px] max-[900px]:min-h-[250px] [&_canvas]:absolute [&_canvas]:inset-0 [&_canvas]:block [&_canvas]:size-full! [&_canvas]:outline-none";
+
 export default function AccountTowers({ accounts, onFail }) {
   const host = useRef(null);
   const towers = useRef([]);                      // [{ id, mesh, cap, target, lift }]
@@ -131,14 +134,14 @@ export default function AccountTowers({ accounts, onFail }) {
   useEffect(() => { host.current?.__build?.(accounts); }, [accounts.map((a) => `${a.id}:${Math.round(a.value)}`).join()]);   // eslint-disable-line
 
   return (
-    <div className="towers" ref={host} role="img" aria-label={`3D view: ${accounts.map((a) => `${a.label} ${inr(a.value)}`).join(", ")}`}>
+    <div className={TOWERS} ref={host} role="img" aria-label={`3D view: ${accounts.map((a) => `${a.label} ${inr(a.value)}`).join(", ")}`}>
       {labels.map((l) => {
         const a = accounts.find((x) => x.id === l.id);
         if (!a) return null;
         const pc = pctOf(a.value, a.start);
         return (
-          <a key={l.id} href={`#/paper/${l.id}`} className={`tower-tag${hover === l.id ? " on" : ""}`} style={{ left: l.x, top: l.y, "--c": ACCOUNT_COLOR[l.id] }}>
-            <span>{ACCOUNT_SHORT[l.id]}</span><b>{inr(a.value)}</b><small className={pc >= 0 ? "up" : "down"}>{pc >= 0 ? "+" : ""}{pc.toFixed(1)}%</small>
+          <a key={l.id} href={`#/paper/${l.id}`} className={`absolute z-[1] flex -translate-x-1/2 -translate-y-full flex-col items-center gap-px rounded-[10px] border border-white/90 bg-white/85 px-2.5 py-[5px] whitespace-nowrap text-fg no-underline shadow-[0_6px_18px_-6px_rgba(15,23,42,.25)] backdrop-blur-sm transition-[scale,box-shadow] duration-200 hover:z-[2] hover:scale-112 hover:shadow-[0_10px_26px_-8px_var(--c)] focus-visible:z-[2] focus-visible:scale-112 max-[600px]:px-2 max-[600px]:py-[3px] ${hover === l.id ? "z-[2] scale-112 shadow-[0_10px_26px_-8px_var(--c)]" : ""}`} style={{ left: l.x, top: l.y, "--c": ACCOUNT_COLOR[l.id] }}>
+            <span className="text-xs font-semibold text-(--c)">{ACCOUNT_SHORT[l.id]}</span><b className="text-sm tabular-nums max-[600px]:hidden">{inr(a.value)}</b><small className={`text-xs font-semibold ${pc >= 0 ? "up" : "down"}`}>{pc >= 0 ? "+" : ""}{pc.toFixed(1)}%</small>
           </a>);
       })}
     </div>

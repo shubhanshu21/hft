@@ -124,10 +124,10 @@ export default function PriceChart({ qtyFmt = (q) => q ?? "", tf = "1D", overlay
   const dayIndex = new Map(calendar.map((d, i) => [String(d), i]));
   const bar = hover ?? (bars && bars[at] ? { open: bars[at][0], high: bars[at][1], low: bars[at][2], close: bars[at][3], volume: bars[at][4], time: calendar[at] } : null);
   return (
-    <div className="tv">
+    <div className="flex flex-col gap-2">
       {bar && (
-        <div className="tv-legend">
-          <b>{symbol}</b><span className="tf" title={tf === "1M" ? "one candle per month" : tf === "4H" ? "one candle per 4 hours (UTC)" : "one candle per day"}>{tf}</span><span>{typeof bar.time === "number" ? new Date(bar.time * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC" : String(bar.time)}</span>
+        <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 text-xs text-muted tabular-nums [&_b]:text-fg [&_i]:not-italic [&_i:not(.up):not(.down)]:text-fg">
+          <b>{symbol}</b><span className="rounded-[5px] border border-line px-1.5 font-semibold" title={tf === "1M" ? "one candle per month" : tf === "4H" ? "one candle per 4 hours (UTC)" : "one candle per day"}>{tf}</span><span>{typeof bar.time === "number" ? new Date(bar.time * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC" : String(bar.time)}</span>
           <span>O <i>{bar.open.toFixed(2)}</i></span><span>H <i>{bar.high.toFixed(2)}</i></span><span>L <i>{bar.low.toFixed(2)}</i></span>
           <span>C <i className={bar.close >= bar.open ? "up" : "down"}>{bar.close.toFixed(2)}</i></span>
           {showVolume && bar.volume != null && <span>Vol <i>{Math.round(bar.volume).toLocaleString("en-IN")}</i></span>}
@@ -137,7 +137,7 @@ export default function PriceChart({ qtyFmt = (q) => q ?? "", tf = "1D", overlay
               {overlay?.osc?.values[i] != null && <span>{overlay.osc.name} <i>{overlay.osc.values[i].toFixed(1)}</i></span>}</>; })()}
         </div>
       )}
-      <div ref={box} className="tv-box tv-price" />
+      <div ref={box} className="h-[460px] w-full min-w-0 overflow-hidden rounded-lg [:fullscreen_&]:h-[calc(100vh-215px)]" />
     </div>
   );
 }

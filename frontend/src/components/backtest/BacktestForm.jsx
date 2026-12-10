@@ -2,7 +2,14 @@ import Icon from "../ui/Icon.jsx";
 import { useEffect, useMemo, useState } from "react";
 import Panel from "../ui/Panel.jsx";
 import MultiSelect from "../ui/MultiSelect.jsx";
-import { SEG, segBtn } from "../../lib/ui.js";
+import { BTN_MAIN, CHECK, LINK_BTN, NOTE, ROW, SEG, STACK, chipBtn, segBtn } from "../../lib/ui.js";
+
+const GRID = "grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-x-[18px] gap-y-4";
+/** a label over its input, a small grey hint under it */
+const FIELD = "flex min-w-0 flex-col gap-1.5 [&>label]:text-sm [&>label]:font-medium [&>label]:text-fg-2 [&_input:not([type=checkbox])]:w-full [&_input]:min-w-0 [&_select]:w-full [&_select]:min-w-0";
+const HINT = "mt-1 max-w-[110ch] text-xs leading-[1.45] text-muted";
+const HINT_P = "mt-1 max-w-[110ch] text-sm leading-[1.55] text-muted";
+const WARN = "mt-1 block rounded-lg bg-loss-bg px-3 py-2 text-sm leading-[1.45] text-loss";
 import { niceDate } from "../../lib/format.js";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -85,70 +92,70 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
   };
 
   return (
-    <form onSubmit={submit} className="wrap steps">
-      <Panel title="What to test">
-        <div className="form-grid">
-          <div className="field"><label htmlFor="market">Market</label>
+    <form onSubmit={submit} className={STACK}>
+      <Panel step={1} title="What to test">
+        <div className={GRID}>
+          <div className={FIELD}><label htmlFor="market">Market</label>
             <select id="market" value={market} onChange={(e) => setMarket(e.target.value)}>
               {markets.map((m) => <option key={m} value={m}>{MARKET_LABEL[m] ?? m}</option>)}
             </select></div>
-          <div className="field"><label htmlFor="strategy">{options.length > 1 ? "Strategies (one or more)" : "Strategy"}</label>
+          <div className={FIELD}><label htmlFor="strategy">{options.length > 1 ? "Strategies (one or more)" : "Strategy"}</label>
             <MultiSelect id="strategy" value={picked} onToggle={pick} options={options.map((s) => ({ value: s.name, label: s.name, disabled: !s.supported }))} />
-            {many ? <span className="hint">Tested as ONE account, like your live equity account: {picked.map((n) => SHARE_TEXT[n](picked, f.exposure)).join("; ")}.
+            {many ? <span className={HINT}>Tested as ONE account, like your live equity account: {picked.map((n) => SHARE_TEXT[n](picked, f.exposure)).join("; ")}.
               Each strategy's profit is added to the account (they do not compete for cash on a busy day).</span>
-              : strategy?.data && <span className="hint">Data: {strategy.data.text}{strategy.data.from && `, ${niceDate(strategy.data.from)} to ${niceDate(strategy.data.to)}`}.</span>}
+              : strategy?.data && <span className={HINT}>Data: {strategy.data.text}{strategy.data.from && `, ${niceDate(strategy.data.from)} to ${niceDate(strategy.data.to)}`}.</span>}
           </div>
         </div>
-        <div className="form-grid when-grid">
-          <div className="field"><label htmlFor="year">Year</label>
+        <div className={`${GRID} mt-4 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]`}>
+          <div className={FIELD}><label htmlFor="year">Year</label>
             <select id="year" value={/^\d{4}$/.test(year) ? year : "custom"} onChange={(e) => pickYear(e.target.value)}>
               {YEARS.map((y) => <option key={y} value={y}>{y}{y === Number(since.slice(0, 4)) ? ` (data from ${niceDate(since)})` : y === THIS_YEAR ? " (so far)" : ""}</option>)}
               <option value="custom">Custom dates</option>
             </select>
             </div>
-          <div className="field"><label htmlFor="start">From</label><input id="start" type="date" value={f.start} onChange={setDate("start")} required /><span className="hint date-read">{niceDate(f.start)}</span></div>
-          <div className="field"><label htmlFor="end">To</label><input id="end" type="date" value={f.end} onChange={setDate("end")} required /><span className="hint date-read">{niceDate(f.end)}</span></div>
-          <div className="field"><label htmlFor="label">Name this run (optional)</label><input id="label" type="text" maxLength={60} placeholder="e.g. 5x, last 12 months" value={f.label} onChange={set("label")} /></div>
-          <div className="field quick-dates"><span className="hint">Quick dates</span><div className={`${SEG} self-start`}>
+          <div className={FIELD}><label htmlFor="start">From</label><input id="start" type="date" value={f.start} onChange={setDate("start")} required /><span className={`${HINT} font-medium text-fg-2`}>{niceDate(f.start)}</span></div>
+          <div className={FIELD}><label htmlFor="end">To</label><input id="end" type="date" value={f.end} onChange={setDate("end")} required /><span className={`${HINT} font-medium text-fg-2`}>{niceDate(f.end)}</span></div>
+          <div className={FIELD}><label htmlFor="label">Name this run (optional)</label><input id="label" type="text" maxLength={60} placeholder="e.g. 5x, last 12 months" value={f.label} onChange={set("label")} /></div>
+          <div className={`${FIELD} col-span-full`}><span className={HINT}>Quick dates</span><div className={`${SEG} self-start`}>
             <button type="button" className={segBtn(year === String(THIS_YEAR))} onClick={() => pickYear(String(THIS_YEAR))}>This year</button>
             <button type="button" className={segBtn(year === "12m")} onClick={() => quick(isoDaysAgo(365), today(), "12m")}>Last 12 months</button>
             <button type="button" className={segBtn(year === "since")} onClick={() => quick(since, today(), "since")}>Since {since.slice(0, 4)} (all)</button>
           </div></div>
         </div>
         {strategy && !many && (
-          <details className="how">
-            <summary>How {strategy.name} works</summary>
-            {!monthly && !gap && !auto && !crypto && <p className="hint">{strategy.summary}</p>}
+          <details className="mt-3.5 rounded-lg border border-line bg-panel-2 px-3.5 py-2.5 [&_p]:mt-2 [&_p]:mb-0">
+            <summary className="cursor-pointer text-sm font-semibold text-fg-2">How {strategy.name} works</summary>
+            {!monthly && !gap && !auto && !crypto && <p className={HINT_P}>{strategy.summary}</p>}
         {monthly && (
-          <p className="hint">Every 2 weeks (10 trading days) it ranks the chosen MCX commodities against each other on 12-month trend and carry (next contract cheaper), and holds the best 3 (with fewer than 6 chosen, the best half); a holding that stays in the top 3 is kept. Pick at least 2. History starts December 2021; the first trade is in January 2023 (it needs about a year of trend).</p>
+          <p className={HINT_P}>Every 2 weeks (10 trading days) it ranks the chosen MCX commodities against each other on 12-month trend and carry (next contract cheaper), and holds the best 3 (with fewer than 6 chosen, the best half); a holding that stays in the top 3 is kept. Pick at least 2. History starts December 2021; the first trade is in January 2023 (it needs about a year of trend).</p>
         )}
         {gap && (
-          <p className="hint">Intraday, buys only: the morning after a company's quarterly results, it buys at 09:30 if the stock opened 7% or more above the
+          <p className={HINT_P}>Intraday, buys only: the morning after a company's quarterly results, it buys at 09:30 if the stock opened 7% or more above the
             market and is still above its 09:15 opening price, and sells everything at 15:20. It skips stocks that were frozen at 09:30 or had under Rs50 lakh
             traded then. Stocks: every NSE stock with at least Rs10 crore traded a day over the previous 20 days at the time (no hindsight list). Real Upstox intraday costs + 0.1% slippage
             each way are always charged.</p>
         )}
         {auto && !gap && (
-          <p className="hint">This strategy chooses its own stocks from the most-traded NSE stocks of each day (about 4,250 checked, no fixed list).
+          <p className={HINT_P}>This strategy chooses its own stocks from the most-traded NSE stocks of each day (about 4,250 checked, no fixed list).
             {strategy.name === "earnings_drift"
               ? " Swing, daily data: from the day's 200 most-traded, it buys a stock at the open two days after quarterly results that beat the market by more than 4% on double volume, up to 10 at a time (a tenth of the money each), and sells at the open after 40 trading days, with no stop. It buys only while half of those 200 stocks are above their 50-day average. Its paper trading shares the Rs1 lakh equity account with results_gap."
               : " On the first trading day of each month it holds the 20 with the best 12-month return (skipping the latest month) among the 300 most-traded, a twentieth of the money each, kept while they stay in the top 20; no stop. Risk per trade does not apply."}
             {" "}Daily data starts January 2022, so the first signals are in late 2022.</p>
         )}
         {crypto && (
-          <p className="hint">5-minute dip-reversal on up to 10 coins' perpetual futures: buys a sharp one-sided dip (Bollinger-band squeeze or a slip under the lower band), exits at a 15% target, a 7% stop, or the price closing back above the middle band. 6% risk per trade -- worst fall seen was -75% on a continuously-compounding account (8% made only ~3-4% more for -88%); up to 5 positions open together. Real taker/maker fees + GST, slippage and funding included.</p>
+          <p className={HINT_P}>5-minute dip-reversal on up to 10 coins' perpetual futures: buys a sharp one-sided dip (Bollinger-band squeeze or a slip under the lower band), exits at a 15% target, a 7% stop, or the price closing back above the middle band. 6% risk per trade -- worst fall seen was -75% on a continuously-compounding account (8% made only ~3-4% more for -88%); up to 5 positions open together. Real taker/maker fees + GST, slippage and funding included.</p>
         )}
           </details>
         )}
         {strategy && !auto && (
-          <div className="field">
-            <label className="check" htmlFor="all"><input id="all" type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> All {strategy.symbols.length} symbols</label>
+          <div className={FIELD}>
+            <label className={`${CHECK} font-medium text-fg-2`} htmlFor="all"><input id="all" type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> All {strategy.symbols.length} symbols</label>
             {(strategy.default_symbols?.length ?? 0) > 0 && strategy.default_symbols.length < strategy.symbols.length && (
-              <span className="hint">Its own list is ticked: the {strategy.default_symbols.length} symbols its paper trading uses
-                {" "}(<button type="button" className="linkish" onClick={() => { setAll(false); setChosen(strategy.default_symbols); }}>tick only those again</button>). Tick more to test it on other stocks.</span>
+              <span className={HINT}>Its own list is ticked: the {strategy.default_symbols.length} symbols its paper trading uses
+                {" "}(<button type="button" className={LINK_BTN} onClick={() => { setAll(false); setChosen(strategy.default_symbols); }}>tick only those again</button>). Tick more to test it on other stocks.</span>
             )}
             {!all && (
-              <div className="symbols">
+              <div className="flex max-h-[150px] flex-wrap gap-x-3.5 gap-y-1.5 overflow-y-auto py-1.5 [&_label]:flex [&_label]:items-center [&_label]:gap-1.5 [&_label]:text-sm [&_label]:text-fg">
                 {strategy.symbols.map((s) => <label key={s}><input type="checkbox" checked={chosen.includes(s)} onChange={() => toggle(s)} /> {s}</label>)}
               </div>
             )}
@@ -156,68 +163,68 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
         )}
       </Panel>
 
-      <Panel title="Money, fees and slippage">
-        <div className="row-flex preset-row">
-          <button type="button" className="chip" onClick={() => { setF((x) => ({ ...x, capital: strategy?.default_capital ?? x.capital, exposure: strategy?.exposure ?? x.exposure,
+      <Panel step={2} title="Money, fees and slippage">
+        <div className={`${ROW} mb-3.5`}>
+          <button type="button" className={chipBtn(false)} onClick={() => { setF((x) => ({ ...x, capital: strategy?.default_capital ?? x.capital, exposure: strategy?.exposure ?? x.exposure,
             risk_pct: strategy?.default_risk_pct ?? x.risk_pct })); const own = strategy?.default_symbols ?? []; setAll(!(own.length && own.length < (strategy?.symbols?.length ?? 0))); setChosen(own); }}>
             Same as my paper account</button>
-          <span className="hint">Fills in the money, size and coins the live paper account uses.</span>
+          <span className={HINT_P}>Fills in the money, size and coins the live paper account uses.</span>
         </div>
-        <div className="form-grid">
-          <div className="field"><label htmlFor="capital">Starting money (INR)</label><input id="capital" type="number" min="10000" max="1000000000" step="1" value={f.capital} onChange={set("capital")} /></div>
+        <div className={GRID}>
+          <div className={FIELD}><label htmlFor="capital">Starting money (INR)</label><input id="capital" type="number" min="10000" max="1000000000" step="1" value={f.capital} onChange={set("capital")} /></div>
           {market === "equity" && (!gap || many) && (
-            <div className="field"><label htmlFor="slip">Slippage per side (basis points)</label><input id="slip" type="number" min="0" max="100" step="0.5" value={f.slippage_bp} onChange={set("slippage_bp")} />
-              <span className="hint">5 bp = 0.05%, charged when buying and again when selling.</span></div>
+            <div className={FIELD}><label htmlFor="slip">Slippage per side (basis points)</label><input id="slip" type="number" min="0" max="100" step="0.5" value={f.slippage_bp} onChange={set("slippage_bp")} />
+              <span className={HINT}>5 bp = 0.05%, charged when buying and again when selling.</span></div>
           )}
           {crypto ? (<>
-            <div className="field"><label htmlFor="crisk">Risk per trade (% of account)</label>
+            <div className={FIELD}><label htmlFor="crisk">Risk per trade (% of account)</label>
               <input id="crisk" type="number" min="0.1" max="20" step="0.1" value={f.risk_pct} onChange={set("risk_pct")} />
-              <span className="hint">Default 6%. Tested 2022-26: worst fall -75% (8%: -88%, 4%: -58%). Higher risk makes more on average but falls further in a bad stretch;
+              <span className={HINT}>Default 6%. Tested 2022-26: worst fall -75% (8%: -88%, 4%: -58%). Higher risk makes more on average but falls further in a bad stretch;
                 position size scales directly with this, leverage below is just a safety ceiling.</span>
             </div>
-            {!scalp && <div className="field"><label htmlFor="exposure">Leverage (x the account)</label>
+            {!scalp && <div className={FIELD}><label htmlFor="exposure">Leverage (x the account)</label>
               <input id="exposure" type="number" min={strategy.exposure_min ?? 1} max={strategy.exposure_max ?? 3.8} step="0.1" value={f.exposure} onChange={set("exposure")} />
-              <span className="hint">Leverage multiple (capped at 3.8x max per trade to protect against gap liquidation; tested at 3.8x).</span>
+              <span className={HINT}>Leverage multiple (capped at 3.8x max per trade to protect against gap liquidation; tested at 3.8x).</span>
             </div>}
-            <div className="field"><label htmlFor="tax">Tax rule</label>
+            <div className={FIELD}><label htmlFor="tax">Tax rule</label>
               <select id="tax" value={f.tax} onChange={(e) => setF((x) => ({ ...x, tax: e.target.value }))}>
                 <option value="business">Business income (Section 43(5)): full compounding, 31.2% year-end net</option>
                 <option value="none">No tax (before tax)</option>
                 <option value="strict">Strict crypto rule: 31.2% flat VDA tax (worst case)</option>
               </select>
-              <span className="hint">Crypto perpetual futures treated as business income under Sec 43(5) allows continuous compounding.</span></div>
+              <span className={HINT}>Crypto perpetual futures treated as business income under Sec 43(5) allows continuous compounding.</span></div>
           </>) : gap ? (
-            <div className="field"><label htmlFor="exposure">Size (x the account)</label>
+            <div className={FIELD}><label htmlFor="exposure">Size (x the account)</label>
               <input id="exposure" type="number" min={strategy.exposure_min} max={strategy.exposure_max} step="0.5" value={f.exposure} onChange={set("exposure")} />
-              <span className="hint">How much stock each morning buys, as a multiple of your money (Upstox intraday allows up to 5x), split across that
+              <span className={HINT}>How much stock each morning buys, as a multiple of your money (Upstox intraday allows up to 5x), split across that
                 morning's buys, never more than Upstox allows on that stock. The paper account uses {strategy.exposure}x. Fair test Sep 2022-Oct 2026 (stocks traded heavily for a year): 1x Rs1L -> Rs2.11L (worst fall -7%), 2x Rs4.31L (-15%), 3x Rs8.16L (-21%), 5x Rs23.8L (-34%).</span>
-              {+f.exposure >= 4 && <span className="warn" role="alert">At {f.exposure}x a bad results day hurts a lot: at 5x the worst single day was -28% and the worst fall -34%.</span>}</div>
+              {+f.exposure >= 4 && <span className={WARN} role="alert">At {f.exposure}x a bad results day hurts a lot: at 5x the worst single day was -28% and the worst fall -34%.</span>}</div>
           ) : monthly ? (
-            <div className="field"><label htmlFor="exposure">Exposure (x the account)</label>
+            <div className={FIELD}><label htmlFor="exposure">Exposure (x the account)</label>
               <input id="exposure" type="number" min={strategy.exposure_min} max={strategy.exposure_max} step="0.25" value={f.exposure} onChange={set("exposure")} />
-              <span className="hint">Total value of contracts held, as a multiple of your money: {strategy.exposure_min}x to {strategy.exposure_max}x (the most Upstox margin allows;
+              <span className={HINT}>Total value of contracts held, as a multiple of your money: {strategy.exposure_min}x to {strategy.exposure_max}x (the most Upstox margin allows;
                 each contract is also held to its own margin, at most 80% of the account in all). The paper account uses {strategy.exposure}x.</span>
               {+f.exposure > 2 && (
-                <span className="warn" role="alert">
+                <span className={WARN} role="alert">
                   High exposure: profits and losses grow together. In June 2026 all three holdings fell ~15%: at 3x the worst fall was −44%, and at full Upstox
                   leverage (~8x) that one month lost about 85% of the account.
                 </span>
               )}</div>
           ) : auto ? null : (<>
-          <div className="field"><label htmlFor="risk">Risk per trade (% of account)</label><input id="risk" type="number" min="0.1" max="10" step="0.1" value={f.risk_pct} onChange={set("risk_pct")} />
+          <div className={FIELD}><label htmlFor="risk">Risk per trade (% of account)</label><input id="risk" type="number" min="0.1" max="10" step="0.1" value={f.risk_pct} onChange={set("risk_pct")} />
             {+f.risk_pct > safeRisk && (
-              <span className="warn" role="alert">
+              <span className={WARN} role="alert">
                 High risk: one losing trade can cost about {(+f.risk_pct).toFixed(1)}% of the account, and positions get {(+f.risk_pct / (strategy?.default_risk_pct ?? 2)).toFixed(1)}x bigger than the tested {strategy?.default_risk_pct ?? 2}%.
                 Profits AND losses grow together: at 10% the currency strategy made +64% in 2026 but lost 87% in 2013-22. Check other years before trusting it.
               </span>
             )}</div>
-          {!auto && <div className="field"><label htmlFor="maxpos">Most holdings at once</label><input id="maxpos" type="number" min="1" max="10" value={f.max_positions} onChange={set("max_positions")} /></div>}
+          {!auto && <div className={FIELD}><label htmlFor="maxpos">Most holdings at once</label><input id="maxpos" type="number" min="1" max="10" value={f.max_positions} onChange={set("max_positions")} /></div>}
           </>)}
         </div>
-        <p className="fees-box"><b>Real costs on every trade</b> (they cannot be switched off): {many ? "each strategy's own Upstox costs (intraday for results gap, delivery for the swing ones) plus the slippage set above." : STRATEGY_FEES[strategy?.name] ?? FEES[market] ?? "the strategy's own cost model."}</p>
+        <p className="rounded-lg border border-line bg-panel-2 px-3.5 py-3 text-sm leading-[1.6] text-fg-2 [&_b]:text-fg"><b>Real costs on every trade</b> (they cannot be switched off): {many ? "each strategy's own Upstox costs (intraday for results gap, delivery for the swing ones) plus the slippage set above." : STRATEGY_FEES[strategy?.name] ?? FEES[market] ?? "the strategy's own cost model."}</p>
       </Panel>
 
-      <div className="run-cta"><button className="main" type="submit" disabled={busy || !strategy?.supported}><Icon name="play" size={16} /> {busy ? "Running..." : "Run backtest"}</button><span className="note">Takes a few seconds to a minute; the result replays day by day.</span></div>
+      <div className="sticky bottom-[33px] z-[3] flex flex-wrap items-center gap-3.5 border-t border-line bg-page py-3 shadow-[0_-10px_18px_-12px_rgba(11,18,32,.18)] max-md:bottom-[62px]"><button className={`${BTN_MAIN} inline-flex min-h-[46px] items-center gap-2 rounded-xl px-[26px] py-2.5 text-base`} type="submit" disabled={busy || !strategy?.supported}><Icon name="play" size={16} /> {busy ? "Running..." : "Run backtest"}</button><span className={NOTE}>Takes a few seconds to a minute; the result replays day by day.</span></div>
     </form>
   );
 }
