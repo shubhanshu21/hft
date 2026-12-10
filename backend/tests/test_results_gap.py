@@ -118,10 +118,10 @@ class TestCalendar(unittest.TestCase):
 class TestCosts(unittest.TestCase):
     def test_round_trip_costs(self):
         c = S.costs(100.0, 102.0, 1000)          # Rs1L in, Rs1.02L out
-        self.assertEqual(c["brokerage"], 60.0)    # Rs30 an order, capped
+        self.assertEqual(c["brokerage"], 40.0)    # Rs20 an order, capped (Upstox Basic since 2026-12-10)
         self.assertAlmostEqual(c["stt"], 25.5)    # 0.025% of the sale
         self.assertAlmostEqual(c["slippage"], 202.0)
-        self.assertGreater(c["total"], 300)
+        self.assertGreater(c["total"], 280)
 
 
 class FakeBroker:

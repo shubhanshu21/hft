@@ -26,11 +26,11 @@ const yearRange = (y) => ({ start: `${y}-01-01`, end: y === THIS_YEAR ? today() 
 const FEES = {
   commodity: "Brokerage, CTT, stamp duty, exchange charges, GST and half the buy-sell gap on every trade, real MCX prices including the cost of switching to the next contract; whole lots only.",
   crypto: "Delta Exchange India: 0.05% taker fee + 18% GST and slippage on market orders, 0.02% maker fee + GST on limit take-profits, real funding payments; a stop that gaps is filled at the next price, not at the stop.",
-  equity: "Upstox: Rs30 per order, STT 0.025% on the sale, exchange, SEBI and stamp charges, GST, plus 0.1% slippage each way.",
+  equity: "Upstox Basic: Rs20 per order, STT 0.025% on the sale, exchange, SEBI and stamp charges, GST, plus 0.1% slippage each way.",
 };
 // Equity holds two kinds of strategy (2026-10-29): intraday on 5-minute data and swing on daily data, so costs follow the strategy.
 const STRATEGY_FEES = {
-  earnings_drift: "Upstox delivery: brokerage up to Rs30 per order, STT 0.1% on the buy and the sale, stamp duty, exchange and SEBI charges, Rs20 DP charge on each sale, GST, plus the slippage you set.",
+  earnings_drift: "Upstox delivery: brokerage up to Rs20 per order (Basic plan), STT 0.1% on the buy and the sale, stamp duty, exchange and SEBI charges, Rs20 DP charge on each sale, GST, plus the slippage you set.",
 };
 // The share of the money each strategy gets when several are tested as one account -- the live equity account's rule
 // (engine/combined_backtest.py): results gap a multiple of the whole account, drift half (all without momentum), momentum 75%.

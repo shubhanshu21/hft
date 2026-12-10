@@ -204,9 +204,10 @@ def _fee(ev: float, xv: float, slip_bp: float = SLIP_BP) -> tuple[float, float]:
 
 
 def delivery_costs(entry: float, exit_price: float, qty: int, slip_bp: float = SLIP_BP) -> dict:
-    """Round-trip delivery charges as the itemised dict the trades table stores (DP charge Rs20 + GST counted with brokerage)."""
+    """Round-trip delivery charges as the itemised dict the trades table stores (DP charge Rs20 + GST counted with brokerage).
+    Upstox Basic since 2026-12-10: up to Rs20 an order (Plus was Rs30)."""
     ev, xv = entry * qty, exit_price * qty
-    brokerage = min(ev * 0.001, 30.0) + min(xv * 0.001, 30.0) + 20.0
+    brokerage = min(ev * 0.001, 20.0) + min(xv * 0.001, 20.0) + 20.0
     stt, stamp, exch = (ev + xv) * 0.001, ev * 0.00015, (ev + xv) * 0.0000335
     gst, slip = 0.18 * (brokerage + exch), (ev + xv) * slip_bp / 1e4
     total = brokerage + stt + stamp + exch + gst + slip

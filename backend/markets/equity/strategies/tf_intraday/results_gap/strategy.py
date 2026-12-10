@@ -146,10 +146,14 @@ def universe(asof: date | None = None) -> list[str]:
     return liquid_list(asof or date.today()) or market_panel()
 
 
+BROKERAGE = 20.0                                   # Rs per executed order, Upstox Basic (Plus was Rs30)
+
+
 def costs(entry: float, exit_: float, qty: int) -> dict:
-    """Upstox intraday equity charges for one round trip (Upstox Plus: Rs30 an order, see user_upstox_plus memory) + slippage."""
+    """Upstox intraday equity charges for one round trip + slippage. Basic plan since 2026-12-10 (user switched from Plus): Rs20 or 0.1%
+    an order, whichever is lower (upstox.com/brokerage-charges)."""
     buy, sell = entry * qty, exit_ * qty
-    brokerage = min(30.0, 0.0005 * buy) + min(30.0, 0.0005 * sell)
+    brokerage = min(BROKERAGE, 0.001 * buy) + min(BROKERAGE, 0.001 * sell)
     stt = 0.00025 * sell
     exch = 0.0000297 * (buy + sell)
     sebi = 0.000001 * (buy + sell)

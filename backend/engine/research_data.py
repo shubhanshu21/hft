@@ -584,9 +584,8 @@ JOBS = {"equity-1m": job_equity_1m, "index": job_index, "index-futures": job_ind
 
 
 # the collect-daily-or-lose-it sources first; Nifty/Bank Nifty options left the nightly run 2026-12-07 (user: no options now),
-# their jobs still run by name
-ALL_JOBS = ["fii-dii-cash", "bulk-block", "global-1m", "index", "participant-oi", "events", "delivery", "currency-daily", "index-futures",
-            "equity-1m"]
+# their jobs still run by name; index-futures left 2026-12-10 (needs Upstox Plus's expired-contract data; the user moved to Basic)
+ALL_JOBS = ["fii-dii-cash", "bulk-block", "global-1m", "index", "participant-oi", "events", "delivery", "currency-daily", "equity-1m"]
 
 
 def main(argv=None) -> int:

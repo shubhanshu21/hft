@@ -1,6 +1,6 @@
 """MCX futures costs (Upstox Plus) and lot units for the contracts commodity/trend_carry trades.
 
-Restored 2026-10-15 for trend_carry (deleted with gold_crude on 2026-10-14). Per order: Rs30 brokerage (Upstox Plus; Rs20 on Basic) + 18% GST.
+Restored 2026-10-15 for trend_carry (deleted with gold_crude on 2026-10-14). Per order: Rs20 brokerage (Upstox Basic since 2026-12-10; Plus was Rs30) + 18% GST.
 CTT 0.01% on the SELL side (non-agri futures), stamp duty 0.002% on the BUY side, MCX exchange charge 0.0021% of turnover + 18% GST, SEBI Rs10 per
 crore. Slippage: HALF_SPREAD_BP of each side's value (GOLDTEN's measured 09:00-09:40 spread was 2.3 bp, so ~1.1 bp a side).
 """
@@ -13,7 +13,7 @@ LOT_UNITS = {"GOLDPETAL": 1, "GOLDTEN": 1, "GOLDM": 10, "SILVERMIC": 1, "SILVERM
 LOT_SIZE_TEXT = {"GOLDPETAL": (1, "g"), "GOLDTEN": (10, "g"), "GOLDM": (100, "g"), "SILVERMIC": (1, "kg"), "SILVERM": (5, "kg"), "CRUDEOILM": (10, "barrels"),
                  "CRUDEOIL": (100, "barrels"), "NATGASMINI": (250, "mmBtu"), "NATURALGAS": (1250, "mmBtu"), "COPPER": (2.5, "tonnes"), "ZINCMINI": (1, "tonne"),
                  "ZINC": (5, "tonnes"), "ALUMINI": (1, "tonne"), "ALUMINIUM": (5, "tonnes"), "LEADMINI": (1, "tonne"), "LEAD": (5, "tonnes")}
-BROKERAGE_PER_ORDER = 30.0
+BROKERAGE_PER_ORDER = 20.0                     # Upstox Basic since 2026-12-10 (Plus was Rs30)
 CTT_SELL, STAMP_BUY, EXCHANGE, SEBI, GST = 0.0001, 0.00002, 0.000021, 0.000001, 0.18
 HALF_SPREAD_BP = 1.5
 

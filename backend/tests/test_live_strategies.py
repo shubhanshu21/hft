@@ -13,7 +13,7 @@ class TestMcxCosts(unittest.TestCase):
         c = compute_mcx_costs("GOLDTEN", "long", 12_000, 12_100, 10)      # 10 lots x 1 unit
         self.assertEqual(c["qty"], 10)
         self.assertEqual(c["gross"], 1_000.0)
-        self.assertEqual(c["brokerage"], 60.0)                             # Rs30 per order (Upstox Plus) x 2
+        self.assertEqual(c["brokerage"], 40.0)                             # Rs20 per order (Upstox Basic since 2026-12-10) x 2
         self.assertAlmostEqual(c["ctt"], 121_000 * 0.0001, places=2)        # CTT on the SELL side only
         self.assertAlmostEqual(c["stamp_duty"], 120_000 * 0.00002, places=2)
         self.assertAlmostEqual(c["net"], c["gross"] - c["total"], places=2)
