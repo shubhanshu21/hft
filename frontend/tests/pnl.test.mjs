@@ -39,3 +39,10 @@ test("ledger: start money first, each move with the money put in after it, newes
 test("ledger with no moves is just the start money", () => {
   assert.deepEqual(ledgerRows(100000, [], "2026-10-24").map((r) => [r.kind, r.after]), [["start", 100000]]);
 });
+
+test("a top-up after the day's snapshot time is not counted in it (2026-12-11: 18:49 top-ups showed as a Rs2.3L loss at 15:26)", () => {
+  const dep = [["2026-12-10T18:49:22+05:30", 130000], ["2026-12-10T18:49:43+05:30", 100000]];
+  const rows = [["2026-12-09", 71626, "2026-12-09T15:26:05+05:30"], ["2026-12-10", 71626, "2026-12-10T15:26:05+05:30"], ["2026-12-11", 301626, "2026-12-11T15:26:05+05:30"]];
+  assert.deepEqual(pnlByDay(rows, 330000, dep).map((p) => p.value), [-28374, -28374, -28374]);
+  assert.deepEqual(pnlByDay([["2026-12-10", 301626]], 330000, dep).map((p) => p.value), [-28374]);   // day-only backtest row: whole day
+});

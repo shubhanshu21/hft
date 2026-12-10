@@ -11,7 +11,7 @@ import Pane from "../components/ui/Pane.jsx";
 import { usePaged } from "../hooks/usePaged.js";
 import { useTheme, withAlpha } from "../hooks/useTheme.js";
 import { useCountUp } from "../hooks/useCountUp.js";
-import { inr, longDate, signed, tone, whyText } from "../lib/format.js";
+import { inr, longDate, signed, tone, whyText, inrWords } from "../lib/format.js";
 import { ACCOUNT_COLOR, ACCOUNT_SHORT } from "../lib/overview.js";
 import { dayChange, dayKey, pnlByDay } from "../lib/pnl.js";
 import { filterRows, sortRows, totals } from "../lib/tableFilter.js";
@@ -70,7 +70,7 @@ export default function PaperPage({ accountId }) {
     const chart = createChart(box.current, baseOptions(colors, 260));
     const money = { type: "custom", formatter: signed };            // the axis reads in rupees of profit / loss: +₹1,754 / -₹12,000
     const initial = d.account?.initial_capital ?? 0;
-    const pnl = pnlByDay(d.equity.map((e) => [e.date, e.current_capital]), initial, d.deposits);
+    const pnl = pnlByDay(d.equity.map((e) => [e.date, e.current_capital, e.ts]), initial, d.deposits);
     const s = chart.addBaselineSeries({ baseValue: { type: "price", price: 0 }, lineWidth: 2, priceLineVisible: false, priceFormat: money,
       topLineColor: colors.gain, topFillColor1: withAlpha(colors.gain, 0.3), topFillColor2: withAlpha(colors.gain, 0.03),
       bottomLineColor: colors.loss, bottomFillColor1: withAlpha(colors.loss, 0.03), bottomFillColor2: withAlpha(colors.loss, 0.3),
@@ -136,12 +136,13 @@ export default function PaperPage({ accountId }) {
     <div style={{ "--c": ACCOUNT_COLOR[d.account_id] }}>
       <PageHead title={tab.label ?? d.account_id} sub={`${tab.strategies} · ${tab.market_text}`} lead={<i className="h-10 w-1.5 shrink-0 rounded-[3px] bg-(--c)" />}>{switcher}</PageHead>
 
-      <section className="grid grid-cols-[minmax(0,1fr)_360px] items-stretch gap-4 max-[1280px]:grid-cols-[minmax(0,1fr)_320px] max-[1100px]:grid-cols-1">
+      <section className="grid grid-cols-[minmax(0,1fr)_360px] items-start gap-4 max-[1280px]:grid-cols-[minmax(0,1fr)_320px] max-[1100px]:grid-cols-1">
+        <div className="flex min-w-0 flex-col gap-4">
         <div className="relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white px-[22px] pt-[22px] pb-4 shadow-xs before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:bg-(--c) before:content-[''] max-sm:px-3.5 max-sm:pt-[18px] max-sm:pb-3">
           <div className="flex flex-wrap items-end justify-between gap-x-7 gap-y-[18px] border-b border-line pb-4">
             <div>
               <span className="block text-sm font-medium text-muted">Account value</span>
-              <b className="mt-0.5 mb-2.5 block text-3xl leading-[1.05] max-sm:text-2xl font-bold tracking-[-.04em] tabular-nums">{inr(shown)}</b>
+              <span className="mt-0.5 mb-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1"><b className="text-3xl leading-[1.05] max-sm:text-2xl font-bold tracking-[-.04em] tabular-nums">{inr(shown)}</b><span className="text-sm font-medium tracking-normal text-muted">{inrWords(shown)}</span></span>
               <span className={`inline-flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-full px-3 py-[5px] text-sm font-semibold tabular-nums ${gain >= 0 ? "bg-gain-bg text-gain" : "bg-loss-bg text-loss"}`}><b className="text-sm font-bold">{signed(gain)}</b> {pct >= 0 ? "+" : "-"}{Math.abs(pct).toFixed(1)}%<small className="text-xs font-normal text-fg-2">since the start on {inr(acc.initial_capital ?? 0)}</small></span>
             </div>
             <dl className="m-0 grid grid-cols-[repeat(4,auto)] max-[1280px]:grid-cols-[repeat(2,auto)] max-[1280px]:gap-y-2.5 max-sm:w-full max-sm:grid-cols-2 [&>div]:min-w-0 [&>div]:border-l [&>div]:border-line [&>div]:px-[18px] [&>div]:py-0.5 max-sm:[&>div]:px-2.5 max-sm:[&>div:nth-child(odd)]:border-l-0 max-sm:[&>div:nth-child(odd)]:pl-0 [&_dt]:text-sm [&_dt]:font-medium [&_dt]:text-muted [&_dd]:mx-0 [&_dd]:mt-[3px] [&_dd]:mb-px [&_dd]:text-lg [&_dd]:font-bold [&_dd]:tracking-[-.02em] [&_dd]:whitespace-nowrap [&_dd]:tabular-nums [&_small]:text-xs [&_small]:whitespace-nowrap [&_small]:text-muted">
@@ -152,8 +153,23 @@ export default function PaperPage({ accountId }) {
             </dl>
           </div>
           <div className="mt-4 mb-2 flex flex-wrap items-baseline gap-x-2.5 gap-y-1"><h2 className="m-0 text-sm font-bold text-gray-900">Profit / loss by day</h2>{loadedAt && <span className="text-xs text-muted">updated {loadedAt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}, every minute</span>}</div>
-          {d.equity.length > 1 ? <div className="relative min-h-[300px] flex-auto max-sm:min-h-[240px]"><div ref={box} className="absolute inset-0 overflow-hidden rounded-lg" /><div ref={tip} className="pointer-events-none absolute top-2.5 left-0 z-[3] grid min-w-[150px] gap-px rounded-[10px] border border-line bg-panel px-3 pt-[9px] pb-2.5 text-xs text-muted shadow-[0_8px_24px_rgba(11,18,32,.10)] [&[hidden]]:hidden" hidden /></div> : <p className={P_NONE}>The line starts after the account's second day; today it is {inr(d.equity[0]?.current_capital ?? acc.initial_capital ?? 0)}.</p>}
+          {d.equity.length > 1 ? <div className="relative h-[380px] max-sm:h-[260px]"><div ref={box} className="absolute inset-0 overflow-hidden rounded-lg" /><div ref={tip} className="pointer-events-none absolute top-2.5 left-0 z-[3] grid min-w-[150px] gap-px rounded-[10px] border border-line bg-panel px-3 pt-[9px] pb-2.5 text-xs text-muted shadow-[0_8px_24px_rgba(11,18,32,.10)] [&[hidden]]:hidden" hidden /></div> : <p className={P_NONE}>The line starts after the account's second day; today it is {inr(d.equity[0]?.current_capital ?? acc.initial_capital ?? 0)}.</p>}
           {d.vs_backtest?.expected && <p className="mt-1.5 mb-0 flex items-center gap-1.5 text-xs text-muted"><i className="ml-2 inline-block h-[3px] w-[18px] shrink-0 rounded-sm bg-linear-to-r from-gain from-50% to-loss to-50%" />profit / loss from sold trades, green above the start and red below <i className="ml-2 inline-block h-0 w-[18px] shrink-0 [border-top:2px_dashed_var(--muted)]" />its backtest over the same days, incl. open trades (checked nightly)</p>}
+        </div>
+          {/* 2026-12-11: these sit under the chart so the left column has no empty gap beside the tall Engine + Money cards */}
+          <div className="grid grid-cols-3 items-start gap-4 max-[760px]:grid-cols-1">
+            <Pane icon="calendar" title="Today" meta="this morning's decisions">
+              {d.plan?.length ? <ul className="m-0 pl-[18px] text-sm leading-normal text-fg [&>li+li]:mt-1.5">{d.plan.map((line) => <li key={line}>{line}</li>)}</ul>
+                : <p className={P_NONE}>{crypto ? "Checks all 10 coins after every 5-minute candle; a buy shows up under open positions." : "Nothing decided yet today. This fills after the engine's morning run."}</p>}
+            </Pane>
+            {byStrategy.length > 1 && (
+              <Pane icon="layers" title="By strategy" meta="open now / booked">
+                <ul className="m-0 list-none p-0">{byStrategy.map((r) => <li key={r.name} className="grid grid-cols-[1fr_auto_auto] items-center gap-3.5 border-b border-line py-2 text-sm font-semibold tabular-nums last:border-b-0 [&>span:first-child]:justify-self-start">{chip(r.name)}<span className={tone(r.openPnl)}>{signed(r.openPnl)}</span><b className={tone(r.booked)}>{signed(r.booked)}</b></li>)}</ul>
+              </Pane>)}
+            <Pane icon="percent" title="Paper vs backtest" meta="checked every night">
+              {d.vs_backtest ? <VsBacktest v={d.vs_backtest} /> : <p className={P_NONE}>The first check runs tonight at 00:30.</p>}
+            </Pane>
+          </div>
         </div>
 
         <aside className="flex min-w-0 flex-col gap-4 max-[1100px]:grid max-[1100px]:grid-cols-2 max-sm:flex">
@@ -169,21 +185,10 @@ export default function PaperPage({ accountId }) {
           <Pane icon="wallet" title="Money in / out" meta={`put in ${inr(acc.initial_capital ?? 0)}`}>
             <MoneyBox acc={acc} ledger={d.ledger} onMove={(kind, amount, note) => moveMoney(d.account_id, kind, amount, note).then((r) => getPaper(d.account_id).then((x) => { setD(x); return r; }))} />
           </Pane>
-          <Pane icon="calendar" title="Today" meta="this morning's decisions">
-            {d.plan?.length ? <ul className="m-0 pl-[18px] text-sm leading-normal text-fg [&>li+li]:mt-1.5">{d.plan.map((line) => <li key={line}>{line}</li>)}</ul>
-              : <p className={P_NONE}>{crypto ? "Checks all 10 coins after every 5-minute candle; a buy shows up under open positions." : "Nothing decided yet today. This fills after the engine's morning run."}</p>}
-          </Pane>
-          {byStrategy.length > 1 && (
-            <Pane icon="layers" title="By strategy" meta="open now / booked">
-              <ul className="m-0 list-none p-0">{byStrategy.map((r) => <li key={r.name} className="grid grid-cols-[1fr_auto_auto] items-center gap-3.5 border-b border-line py-2 text-sm font-semibold tabular-nums last:border-b-0 [&>span:first-child]:justify-self-start">{chip(r.name)}<span className={tone(r.openPnl)}>{signed(r.openPnl)}</span><b className={tone(r.booked)}>{signed(r.booked)}</b></li>)}</ul>
-            </Pane>)}
-          <Pane icon="percent" title="Paper vs backtest" meta="checked every night">
-            {d.vs_backtest ? <VsBacktest v={d.vs_backtest} /> : <p className={P_NONE}>The first check runs tonight at 00:30.</p>}
-          </Pane>
         </aside>
       </section>
 
-      <Pane icon="coins" title={`Open positions (${d.positions.length})`} meta="profit now = the price move; if sold now also takes off fees and the buy-sell gap" className="mt-4">
+      <Pane fold icon="coins" title={`Open positions (${d.positions.length})`} meta="profit now = the price move; if sold now also takes off fees and the buy-sell gap" className="mt-4">
         {!d.positions.length ? <p className={P_NONE}>Nothing open right now. {ABOUT[d.account_id]}</p> : (<>
           <TableFilters f={pf} set={setP} strategies={strategies(d.positions)} noun={noun} words={["In profit", "In loss"]} periodWord="Bought" />
           {none(posRows, d.positions, "positions", setP) ?? (
@@ -205,7 +210,7 @@ export default function PaperPage({ accountId }) {
         </>)}
       </Pane>
 
-      <Pane icon="receipt" title="Closed trades" meta={d.trades.length ? `${d.trades.length} in all` : ""} className="mt-4">
+      <Pane fold icon="receipt" title="Closed trades" meta={d.trades.length ? `${d.trades.length} in all` : ""} className="mt-4">
         {!d.trades.length ? <p className={P_NONE}>No closed trades yet. Finished trades and their profit after fees appear here.</p> : (<>
           <TableFilters f={tf} set={setT} strategies={strategies(d.trades)} noun={noun} />
           <p className="-mt-1 mb-1 text-sm text-muted">{shownTotals.n} trade{shownTotals.n === 1 ? "" : "s"} shown, {shownTotals.won} won, <b className={tone(shownTotals.net)}>{signed(shownTotals.net)}</b> after fees</p>

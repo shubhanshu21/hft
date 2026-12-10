@@ -34,3 +34,16 @@ export const niceDate = (iso) => {
   const d = new Date(`${iso}T00:00:00`);
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 };
+
+// A rupee amount in Indian words for the big headline figures (2026-12-11): 14582510 -> "1 crore 45 lakh 82 thousand 510 rupees".
+export function inrWords(v) {
+  if (v == null || !Number.isFinite(+v)) return "";
+  let n = Math.round(Math.abs(+v));
+  const parts = [];
+  for (const [size, name] of [[1e7, "crore"], [1e5, "lakh"], [1e3, "thousand"]]) {
+    const k = Math.floor(n / size);
+    if (k) { parts.push(`${k.toLocaleString("en-IN")} ${name}`); n -= k * size; }
+  }
+  if (n || !parts.length) parts.push(String(n));
+  return `${v < 0 ? "minus " : ""}${parts.join(" ")} rupees`;
+}

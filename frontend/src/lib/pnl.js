@@ -3,8 +3,11 @@
  * A top-up raises the money put in from its own day, so it never shows as profit. */
 export function pnlByDay(rows, initial, deposits = []) {
   const start = initial - deposits.reduce((a, [, x]) => a + x, 0);
-  return rows.map(([time, booked]) => ({
-    time, value: Math.round(booked - start - deposits.filter(([d]) => d <= time).reduce((a, [, x]) => a + x, 0)),
+  // a row with its snapshot time (3rd item) counts only top-ups made before that time (2026-12-11: an 18:49 top-up showed as a
+  // Rs2.3L loss in the 15:26 snapshot); a day-only row (the backtest line) counts the whole day's top-ups
+  const before = (at, time, ts) => (ts ? String(at) <= ts : String(at).slice(0, 10) <= time);
+  return rows.map(([time, booked, ts]) => ({
+    time, value: Math.round(booked - start - deposits.filter(([at]) => before(at, time, ts)).reduce((a, [, x]) => a + x, 0)),
   }));
 }
 

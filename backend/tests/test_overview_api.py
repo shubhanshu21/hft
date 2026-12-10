@@ -165,7 +165,7 @@ class TestNeedsAttention(unittest.TestCase):
 
 class TestPaperDeposits(unittest.TestCase):
     """2026-12-04: the account chart shows profit / loss by day; a top-up must count from its own day, so the page gets them."""
-    def test_deposits_by_day(self):
+    def test_deposits_with_their_time(self):
         import sqlite3
         from engine.database import TradingDB
         with tempfile.TemporaryDirectory() as d:
@@ -173,7 +173,7 @@ class TestPaperDeposits(unittest.TestCase):
             db.init_account("RESULTS_GAP", 100000.0)
             db.add_money("RESULTS_GAP", 20000, at="2026-12-02T10:00:00+05:30")
             con = sqlite3.connect(Path(d) / "t.db")
-            self.assertEqual(A._deposits(con, "RESULTS_GAP"), [["2026-12-02", 20000.0]])
+            self.assertEqual(A._deposits(con, "RESULTS_GAP"), [["2026-12-02T10:00:00+05:30", 20000.0]])
             self.assertEqual(A._deposits(con, "CRYPTO_DIP_REVERSAL"), [])
             con.close()
 

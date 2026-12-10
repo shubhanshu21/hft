@@ -15,7 +15,7 @@ import MonthlyGrid from "../analysis/MonthlyGrid.jsx";
 import YearTable from "../analysis/YearTable.jsx";
 import StockTable from "../analysis/StockTable.jsx";
 import { usePlayer } from "../../hooks/usePlayer.js";
-import { inr, longDate, pct, signed, tone } from "../../lib/format.js";
+import { inr, longDate, pct, signed, tone, inrWords } from "../../lib/format.js";
 import { splitChange, tally, unitNoun } from "../../lib/replay.js";
 import { download, tradesCsv } from "../../lib/analysis.js";
 import { STACK, TABLE, TABLE_WRAP } from "../../lib/ui.js";
@@ -40,7 +40,7 @@ export default function ReplayView({ result, title, blurb, params, live = false,
         <div className="flex min-w-0 flex-col gap-1.5">
           {live && <div className="flex flex-wrap items-center gap-2 text-sm font-semibold"><Icon name="chart" size={15} /> {title ?? "Backtest replay"}{blurb && <span className="text-sm font-normal text-muted">{blurb}</span>}</div>}
           <div className={`mt-2 ${MUTED}`}>{live ? "Running: " : ""}{longDate(result.days[player.cur])}</div>
-          <div className="text-3xl leading-none font-bold tracking-[-.03em] tabular-nums max-sm:text-2xl">{inr(eq)}</div>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><span className="text-3xl leading-none font-bold tracking-[-.03em] tabular-nums max-sm:text-2xl">{inr(eq)}</span><span className="text-sm font-medium tracking-normal text-muted">{inrWords(eq)}</span></div>
           <div className="mt-1 text-sm text-muted"><span className={`mr-1 rounded-lg px-[9px] py-[3px] font-semibold ${change >= 0 ? "bg-gain-bg text-gain" : "bg-loss-bg text-loss"}`}>{change >= 0 ? "▲" : "▼"} {signed(change)} ({pct(change / start * 100)})</span> since {inr(start)}</div>
           {((nOpen > 0 && Math.abs(openPnl) >= 1) || Math.abs(tax) >= 1) && (
             <div className={MUTED}>= {signed(totals.profit)} from sold trades

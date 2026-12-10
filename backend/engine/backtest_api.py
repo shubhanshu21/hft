@@ -411,9 +411,10 @@ def _value_crypto(p: dict, live: dict) -> None:
 
 
 def _deposits(con, account: str) -> list:
-    """[[day, amount]] the user added (cli add-money); the account chart counts each from its own day (2026-12-04)."""
+    """[[time, amount]] the user added; the account chart counts each from its own time (2026-12-04; full time since 2026-12-11:
+    a top-up at 18:49 must not count in that day's 15:26 snapshot)."""
     try:
-        return [[r[0][:10], float(r[1])] for r in con.execute("SELECT at, amount FROM deposits WHERE account_id = ? ORDER BY at, id", (account,))]
+        return [[str(r[0]), float(r[1])] for r in con.execute("SELECT at, amount FROM deposits WHERE account_id = ? ORDER BY at, id", (account,))]
     except Exception:                                             # an older DB without the table
         return []
 
