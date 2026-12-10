@@ -22,6 +22,8 @@
 @utility down { color: var(--loss); }
 
 @theme {
+  /* 2026-12-10 (user: "make font size of header 13px and also adjust other pages data"): text-sm is 13px site-wide, not 14 */
+  --text-sm: 0.8125rem; --text-sm--line-height: calc(1.25 / 0.8125);
   --font-sans: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
   --color-navy-900: #121729;
   --color-navy-800: #1d1f4b;
@@ -59,7 +61,7 @@
 @layer base {
   *{box-sizing:border-box}
   html,body{height:100%}
-  body{margin:0;padding:0;background:var(--bg);color:var(--fg);font-family:var(--font-ui);letter-spacing:.002em;
+  body{margin:0;padding:0;background:var(--bg);color:var(--fg);font-family:var(--font-ui);font-size:.8125rem;letter-spacing:.002em;
     font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
   #root{min-height:100%}
   h1{margin:0;font-size:1.25rem;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
@@ -67,7 +69,7 @@
   a{color:var(--accent)}
   svg{display:block;width:100%;height:auto}
   svg text{font-family:var(--font-num);font-size:.75rem;fill:var(--muted)}
-  button,select,input[type=text],input[type=number],input[type=date],input[type=password]{font:inherit;font-size:.875rem;color:var(--fg);
+  button,select,input[type=text],input[type=number],input[type=date],input[type=password]{font:inherit;font-size:.8125rem;color:var(--fg);
     background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:8px 12px;min-height:38px;
     transition:border-color .15s,background .15s,box-shadow .15s}
   input{font-family:inherit}

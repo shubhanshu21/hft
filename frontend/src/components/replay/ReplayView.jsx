@@ -37,10 +37,10 @@ export default function ReplayView({ result, title, blurb, params, live = false,
     <div className={`@container/replay ${STACK}`}>
       <section className="grid grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] items-center gap-x-8 gap-y-2 rounded-2xl border border-gray-200 bg-white px-7 pt-6 pb-[18px] shadow-xs max-[900px]:grid-cols-1 max-[900px]:px-5 max-[900px]:pt-[22px] max-[900px]:pb-4 max-sm:px-4 max-sm:pt-[18px] max-sm:pb-3.5">
         <div className="flex min-w-0 flex-col gap-1.5">
-          {live && <div className="flex flex-wrap items-center gap-2 text-base font-semibold"><Icon name="chart" size={15} /> {title ?? "Backtest replay"}{blurb && <span className="text-sm font-normal text-muted">{blurb}</span>}</div>}
+          {live && <div className="flex flex-wrap items-center gap-2 text-sm font-semibold"><Icon name="chart" size={15} /> {title ?? "Backtest replay"}{blurb && <span className="text-sm font-normal text-muted">{blurb}</span>}</div>}
           <div className={`mt-2 ${MUTED}`}>{live ? "Running: " : ""}{longDate(result.days[player.cur])}</div>
           <div className="text-[clamp(2.6rem,5.2vw,4rem)] leading-none font-bold tracking-[-.035em] tabular-nums max-sm:text-[2.5rem]">{inr(eq)}</div>
-          <div className="mt-1 text-base text-muted"><span className={`mr-1 rounded-lg px-[9px] py-[3px] font-semibold ${change >= 0 ? "bg-gain-bg text-gain" : "bg-loss-bg text-loss"}`}>{change >= 0 ? "▲" : "▼"} {signed(change)} ({pct(change / start * 100)})</span> since {inr(start)}</div>
+          <div className="mt-1 text-sm text-muted"><span className={`mr-1 rounded-lg px-[9px] py-[3px] font-semibold ${change >= 0 ? "bg-gain-bg text-gain" : "bg-loss-bg text-loss"}`}>{change >= 0 ? "▲" : "▼"} {signed(change)} ({pct(change / start * 100)})</span> since {inr(start)}</div>
           {((nOpen > 0 && Math.abs(openPnl) >= 1) || Math.abs(tax) >= 1) && (
             <div className={MUTED}>= {signed(totals.profit)} from sold trades
               {Math.abs(tax) >= 1 && <> {tax <= 0 ? "−" : "+"} {inr(Math.abs(tax))} income tax</>}
@@ -55,7 +55,7 @@ export default function ReplayView({ result, title, blurb, params, live = false,
             const m = result.metrics, gain = m.final_equity >= m.start_capital;
             const taxed = m.final_pretax != null && Math.abs(m.final_pretax - m.final_equity) > 0.5;
             return (
-              <p className="m-0 mt-2.5 max-w-[58ch] text-base leading-[1.55] text-fg-2 [&_b]:font-semibold [&_b]:text-fg">
+              <p className="m-0 mt-2.5 max-w-[58ch] text-sm leading-[1.55] text-fg-2 [&_b]:font-semibold [&_b]:text-fg">
                 <b>{inr(m.start_capital)}</b> {gain ? "grew to" : "fell to"} <b>{inr(m.final_equity)}</b> after fees{taxed ? " and tax" : ""} between {longDate(result.days[0])} and {longDate(result.days[count - 1])}
                 {m.max_drawdown_pct < 0 ? <> — on the way it dropped as much as <b>{Math.abs(m.max_drawdown_pct).toFixed(1)}%</b> below its high point.</> : "."}
               </p>
