@@ -419,6 +419,11 @@ def paper_summary(account: str = "CRYPTO_DIP_REVERSAL") -> dict:
         snaps = [dict(r) for r in con.execute("SELECT date, MAX(timestamp) AS ts, current_capital FROM portfolio_snapshots WHERE account_id = ? "
                                                 "GROUP BY date ORDER BY date", (account,))]
         deposits = _deposits(con, account)
+        try:                                                      # the money in / out ledger (2026-12-10), oldest first
+            ledger = [{"at": r[0], "amount": float(r[1]), "note": r[2] or ""} for r in
+                      con.execute("SELECT at, amount, note FROM deposits WHERE account_id = ? ORDER BY at, id", (account,))]
+        except Exception:
+            ledger = []
     finally:
         con.close()
     live = {} if account in ("CRYPTO_CALM", "CRYPTO_DIP_REVERSAL") else _live_prices([p["instrument_key"] for p in pos if p.get("instrument_key")])   # crypto: Delta Exchange India prices
@@ -444,7 +449,7 @@ def paper_summary(account: str = "CRYPTO_DIP_REVERSAL") -> dict:
     except Exception:                                             # the "Today" box must never break the page
         traceback.print_exc(); plan = []
     vs = backtest_check(account)
-    return {"available": True, "account_id": account, "accounts": tabs, "account": acc, "positions": pos, "trades": trades, "equity": snaps, "deposits": deposits, "engine": engine, "plan": plan, "vs_backtest": vs,
+    return {"available": True, "account_id": account, "accounts": tabs, "account": acc, "positions": pos, "trades": trades, "equity": snaps, "deposits": deposits, "ledger": ledger, "engine": engine, "plan": plan, "vs_backtest": vs,
             "stats": {"closed": len(trades), "wins": sum(1 for t in trades if (t["net_pnl"] or 0) > 0), "net": round(sum(t["net_pnl"] or 0 for t in trades)),
                       "fees": round(sum(t["total_friction"] or 0 for t in trades))}}
 
@@ -645,6 +650,16 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 return self._send(200, reset_account(str(body.get("account") or ""), str(body.get("confirm") or "")))
             except ResetError as e:
+                return self._send(HTTPStatus.BAD_REQUEST, {"error": str(e)})
+        if urlparse(self.path).path.rstrip("/") == "/api/paper/money":   # add / withdraw money (backup first, under the account lock)
+            try:
+                body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 2000)) or b"{}")
+            except ValueError:
+                return self._send(HTTPStatus.BAD_REQUEST, {"error": "bad JSON"})
+            from engine.account_money import move_money
+            try:
+                return self._send(200, move_money(str(body.get("account") or ""), str(body.get("kind") or ""), body.get("amount"), body.get("note") or ""))
+            except (ValueError, TimeoutError) as e:
                 return self._send(HTTPStatus.BAD_REQUEST, {"error": str(e)})
         m = re.fullmatch(r"/api/backtests/([0-9a-f]{12})/label", urlparse(self.path).path.rstrip("/"))
         if m:

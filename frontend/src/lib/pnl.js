@@ -16,3 +16,15 @@ export function dayChange(series, time) {
 
 /** The chart library reports a hovered day as "YYYY-MM-DD" or as {year, month, day}: one string either way. */
 export const dayKey = (t) => (typeof t === "string" ? t : `${t.year}-${String(t.month).padStart(2, "0")}-${String(t.day).padStart(2, "0")}`);
+
+/** The money in / out ledger (2026-12-10): putIn = money put in now (start + every move); moves = [{at, amount (+ in / - out), note}]
+ *  oldest first; startAt = when the account started. Rows newest first, each with the money put in after it. */
+export function ledgerRows(putIn, moves, startAt) {
+  let after = putIn - moves.reduce((a, m) => a + m.amount, 0);
+  const rows = [{ day: String(startAt ?? "").slice(0, 10), kind: "start", amount: after, note: "starting money", after }];
+  for (const m of moves) {
+    after += m.amount;
+    rows.push({ day: m.at.slice(0, 10), kind: m.amount >= 0 ? "in" : "out", amount: m.amount, note: m.note, after });
+  }
+  return rows.reverse();
+}

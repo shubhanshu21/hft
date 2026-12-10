@@ -151,8 +151,26 @@ def load_state(db: TradingDB | None = None) -> dict:
         _log.error("State file %s is unreadable (%s); recovered capital %s from the database. Open positions (if any) could not be "
                    "rebuilt -- check %s%s before trusting the next run.", STATE_FILE, e, _inr(cap), STATE_FILE, ".bak")
         default["trading_capital"] = cap
+        default["deposits_applied"] = _deposits_total(db)           # the database's money already includes every top-up / withdrawal
         default["state_recovered"] = True
         return default
+
+
+def _deposits_total(db: TradingDB | None) -> float:
+    try:
+        return db.deposits_total(ACCOUNT_ID) if db is not None else 0.0
+    except Exception:
+        return 0.0
+
+
+def apply_money(state: dict, db: TradingDB) -> None:
+    """Money added or taken out on the website since the last run (2026-12-10): the `deposits` total minus what this state already
+    counts. A state without the key predates the feature, when crypto had no deposits, so 0 is right."""
+    total = _deposits_total(db)
+    new = total - float(state.get("deposits_applied") or 0.0)
+    if abs(new) > 0.005:
+        state["trading_capital"] += new
+        state["deposits_applied"] = total
 
 
 def save_state(state: dict) -> None:
@@ -456,6 +474,7 @@ def process_entries(db: TradingDB, state: dict, candles_map: dict, live_info: di
 
 def run_iteration(db: TradingDB, send_fn=None) -> dict:
     state = load_state(db)
+    apply_money(state, db)
     live_info = fetch_live_prices()
     lines = []
     if live_info.get("fx_fallback"):                 # said out loud, in the Telegram message, not only in the log

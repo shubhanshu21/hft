@@ -229,6 +229,29 @@ class TradingDB:
             conn.execute("UPDATE accounts SET initial_capital = initial_capital + ?, current_capital = current_capital + ?, updated_at = ? "
                          "WHERE account_id = ?", (amount, amount, at, account_id))
 
+    def withdraw_money(self, account_id: str, amount: float, note: str = "", at: Optional[str] = None) -> None:
+        """Money the user takes out (2026-12-10): the reverse of add_money -- a negative `deposits` row; money put in and booked money both
+        fall, profit unchanged. Never below zero booked money (the free-cash limit is engine/account_money.py's)."""
+        amount = float(amount)
+        if not amount > 0:
+            raise ValueError("amount must be more than 0")
+        at = at or datetime.now(IST).isoformat()
+        with self._get_conn() as conn:
+            row = conn.execute("SELECT current_capital FROM accounts WHERE account_id = ?", (account_id,)).fetchone()
+            if row is None:
+                raise ValueError(f"no account {account_id}")
+            if amount > float(row[0]):
+                raise ValueError(f"only Rs{float(row[0]):,.0f} is booked in {account_id}")
+            conn.execute("INSERT INTO deposits (account_id, at, amount, note) VALUES (?, ?, ?, ?)", (account_id, at, -amount, note))
+            conn.execute("UPDATE accounts SET initial_capital = initial_capital - ?, current_capital = current_capital - ?, updated_at = ? "
+                         "WHERE account_id = ?", (amount, amount, at, account_id))
+
+    def money_ledger(self, account_id: str) -> list:
+        """Every money move, oldest first: [{at, amount (+ in / - out), note}]."""
+        with self._get_conn() as conn:
+            return [{"at": r[0], "amount": float(r[1]), "note": r[2] or ""} for r in
+                    conn.execute("SELECT at, amount, note FROM deposits WHERE account_id = ? ORDER BY at, id", (account_id,))]
+
     def deposits(self, account_id: str) -> list:
         """[(day, amount)] in the order they were added."""
         with self._get_conn() as conn:

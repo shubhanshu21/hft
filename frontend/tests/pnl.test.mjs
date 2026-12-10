@@ -25,3 +25,17 @@ test("the chart's day, as a string or {year, month, day}, becomes YYYY-MM-DD", (
   assert.equal(dayKey("2026-11-07"), "2026-11-07");
   assert.equal(dayKey({ year: 2026, month: 11, day: 7 }), "2026-11-07");
 });
+
+// 2026-12-10: the account page's money in / out ledger
+import { ledgerRows } from "../src/lib/pnl.js";
+
+test("ledger: start money first, each move with the money put in after it, newest first", () => {
+  const rows = ledgerRows(115000, [{ at: "2026-12-01T10:00:00+05:30", amount: 20000, note: "salary" }, { at: "2026-12-05T09:00:00+05:30", amount: -5000, note: "" }], "2026-11-20T08:00:00+05:30");
+  assert.deepEqual(rows.map((r) => [r.day, r.kind, r.amount, r.after]), [
+    ["2026-12-05", "out", -5000, 115000], ["2026-12-01", "in", 20000, 120000], ["2026-11-20", "start", 100000, 100000]]);
+  assert.equal(rows[1].note, "salary");
+});
+
+test("ledger with no moves is just the start money", () => {
+  assert.deepEqual(ledgerRows(100000, [], "2026-10-24").map((r) => [r.kind, r.after]), [["start", 100000]]);
+});

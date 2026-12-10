@@ -56,9 +56,9 @@ def account_lock(account_id: str, timeout_s: float = 30.0, lock_dir: Path | None
             fcntl.flock(fh, fcntl.LOCK_UN)
 
 
-def _fresh_state(account_id: str, capital: float, now: str) -> dict:
+def _fresh_state(account_id: str, capital: float, now: str, deposits: float = 0.0) -> dict:
     if account_id == "CRYPTO_DIP_REVERSAL":                     # same keys as engine/crypto_dip_reversal.load_state()'s default
-        return {"trading_capital": capital, "open_positions": {}, "completed_trades_count": 0, "winning_trades_count": 0,
+        return {"trading_capital": capital, "deposits_applied": deposits, "open_positions": {}, "completed_trades_count": 0, "winning_trades_count": 0,
                 "total_fees_paid": 0.0, "created_at": now, "updated_at": now, "reset_at": now}
     return {"reset_at": now}                                    # MCX: no rebalanced_for / opened -> it rebalances at the next run
 
@@ -96,10 +96,14 @@ def reset_account(account_id: str, confirm: str, db_path: Path | None = None, st
                 if row is None:
                     raise ResetError(f"{account_id} has no account row yet; nothing to reset")
                 capital = float(row[0])
+                try:                                            # the crypto state must count top-ups / withdrawals as applied
+                    deposits = float(con.execute("SELECT COALESCE(SUM(amount), 0) FROM deposits WHERE account_id = ?", (account_id,)).fetchone()[0])
+                except sqlite3.OperationalError:                # an older DB without the table
+                    deposits = 0.0
                 deleted = {t: con.execute(f"DELETE FROM {t} WHERE account_id = ?", (account_id,)).rowcount for t in TABLES}
                 con.execute("UPDATE accounts SET current_capital = initial_capital, created_at = ?, updated_at = ? WHERE account_id = ?",
                             (now, now, account_id))
         finally:
             con.close()
-        write_json(state_file, _fresh_state(account_id, capital, now))
+        write_json(state_file, _fresh_state(account_id, capital, now, deposits))
     return {"account": account_id, "capital": capital, "deleted": deleted, "backup": str(saved), "reset_at": now}

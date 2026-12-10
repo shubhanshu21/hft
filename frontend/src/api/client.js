@@ -12,6 +12,7 @@ export const getRun = (id) => request(`/api/backtests/${id}`);
 export const renameRun = (id, label) => request(`/api/backtests/${id}/label`, { method: "POST", body: JSON.stringify({ label }) });
 export const getOverview = () => request("/api/overview");
 export const getPaper = (account) => request(`/api/paper${account ? `?account=${encodeURIComponent(account)}` : ""}`);
+export const moveMoney = (account, kind, amount, note) => request("/api/paper/money", { method: "POST", body: JSON.stringify({ account, kind, amount, note }) });
 export const resetPaper = (account, confirm) => request("/api/paper/reset", { method: "POST", body: JSON.stringify({ account, confirm }) });
 export const deleteRun = (id) => request(`/api/backtests/${id}`, { method: "DELETE" });
 export const clearRuns = () => request("/api/backtests", { method: "DELETE" });

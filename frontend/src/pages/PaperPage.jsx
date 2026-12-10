@@ -3,7 +3,8 @@ import PageHead from "../components/ui/PageHead.jsx";
 import { useEffect, useRef, useState } from "react";
 import { createChart } from "lightweight-charts";
 import { baseOptions } from "../components/charts/chartOptions.js";
-import { getPaper, resetPaper } from "../api/client.js";
+import { getPaper, moveMoney, resetPaper } from "../api/client.js";
+import MoneyBox from "../components/paper/MoneyBox.jsx";
 import ResetAccount from "../components/paper/ResetAccount.jsx";
 import TableFilters, { FILTERS, STRATEGY, TableFoot } from "../components/paper/TableFilters.jsx";
 import Pane from "../components/ui/Pane.jsx";
@@ -164,6 +165,9 @@ export default function PaperPage({ accountId }) {
               {acc.business_value != null && <p className={NOTE_SM}>If all sold now: {inr(acc.pretax_value)} before tax, {inr(acc.business_value)} as business income, {inr(acc.strict_value)} under the strict crypto rule.</p>}
               <ResetAccount accountId={d.account_id} startMoney={acc.initial_capital} onReset={(acct, typed) => resetPaper(acct, typed).then((r) => { setReloadKey((k) => k + 1); return r; })} />
             </details>
+          </Pane>
+          <Pane icon="wallet" title="Money in / out" meta={`put in ${inr(acc.initial_capital ?? 0)}`}>
+            <MoneyBox acc={acc} ledger={d.ledger} onMove={(kind, amount, note) => moveMoney(d.account_id, kind, amount, note).then((r) => getPaper(d.account_id).then((x) => { setD(x); return r; }))} />
           </Pane>
           <Pane icon="calendar" title="Today" meta="this morning's decisions">
             {d.plan?.length ? <ul className="m-0 pl-[18px] text-sm leading-normal text-fg [&>li+li]:mt-1.5">{d.plan.map((line) => <li key={line}>{line}</li>)}</ul>
