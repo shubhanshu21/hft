@@ -452,7 +452,7 @@ def paper_summary(account: str = "CRYPTO_DIP_REVERSAL") -> dict:
         if account not in dict(PAPER_ACCOUNTS + DEMO_ACCOUNTS):
             account = "CRYPTO_DIP_REVERSAL"
         tabs = []
-        for aid, label in PAPER_ACCOUNTS + DEMO_ACCOUNTS:
+        for aid, label in PAPER_ACCOUNTS:                         # the Binance demo account has its own tab, not a pill here
             r = con.execute("SELECT initial_capital, current_capital FROM accounts WHERE account_id = ?", (aid,)).fetchone()
             n = con.execute("SELECT COUNT(*) FROM positions WHERE account_id = ? AND status = 'OPEN'", (aid,)).fetchone()[0]
             if r:
