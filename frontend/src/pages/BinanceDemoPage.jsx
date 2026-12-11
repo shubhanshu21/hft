@@ -58,7 +58,7 @@ export default function BinanceDemoPage() {
       <Pane icon="chart" title="Profit / loss since the account began" meta={`in rupees at ₹${d.fx.toFixed(2)} a dollar · Binance's own records (realized profit, fees, funding)`} className="mt-4">
         <div ref={box} className="h-[300px] max-sm:h-[240px]" />
       </Pane>
-      <Pane icon="coins" title={`Open on Binance demo (${d.positions.length})`} className="mt-4">
+      <Pane fold icon="coins" title={`Open on Binance demo (${d.positions.length})`} className="mt-4">
         {!d.positions.length ? <p className={P_NONE}>Nothing open.</p> : (
           <div className={TABLE_WRAP}><table className={`${BLOTTER} ${CARDS}`}>
             <thead><tr><th>Coin</th><th className="n">Qty</th><th className="n">Bought at</th><th className="n">Now</th><th className="n">Profit now</th></tr></thead>
@@ -67,7 +67,7 @@ export default function BinanceDemoPage() {
               <td className="n" data-label="Profit now"><span className={plPill(p.pnl_usdt)}>{U(p.pnl_usdt)}</span></td></tr>)}</tbody>
           </table></div>)}
       </Pane>
-      <Pane icon="receipt" title="Trades on Binance" meta={`${d.fills.length} fills · Binance keeps the last 7 days`} className="mt-4">
+      <Pane fold icon="receipt" title="Trades on Binance" meta={`${d.fills.length} fills · Binance keeps the last 7 days`} className="mt-4">
         {!d.fills.length ? <p className={P_NONE}>No trades on Binance in the last 7 days.</p> : (
           <div className={TABLE_WRAP}><table className={`${BLOTTER} ${CARDS}`}>
             <thead><tr><th>When</th><th>Coin</th><th>Side</th><th className="n">Qty</th><th className="n">Price</th><th className="n">Profit</th><th className="n">Fee</th></tr></thead>
@@ -77,7 +77,7 @@ export default function BinanceDemoPage() {
               <td className="n" data-label="Fee">{U(o.fee_usdt, 4)}</td></tr>)}</tbody>
           </table></div>)}
       </Pane>
-      <Pane icon="clock" title={`Waiting stop / target orders (${d.waiting.length})`} meta="sit on Binance and fill the moment the price touches them" className="mt-4">
+      <Pane fold icon="clock" title={`Waiting stop / target orders (${d.waiting.length})`} meta="sit on Binance and fill the moment the price touches them" className="mt-4">
         {!d.waiting.length ? <p className={P_NONE}>None waiting.</p> : (
           <div className={TABLE_WRAP}><table className={`${BLOTTER} ${CARDS}`}>
             <thead><tr><th>Coin</th><th>Order</th><th className="n">Price</th></tr></thead>
