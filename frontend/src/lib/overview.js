@@ -4,8 +4,8 @@ export const pctOf = (value, start) => (start ? Math.round((value / start - 1) *
 export const statusTone = (engine) => (engine?.ok === true ? "good" : engine?.ok === false ? "bad" : "unknown");
 
 /** Account colours shared by the ticker, donut, tables and wallet cards (Look B, 2026-10-29). */
-export const ACCOUNT_COLOR = { CRYPTO_DIP_REVERSAL: "#7c3aed", RESULTS_GAP: "#059669" };
-export const ACCOUNT_SHORT = { CRYPTO_DIP_REVERSAL: "Crypto", RESULTS_GAP: "Equity" };
+export const ACCOUNT_COLOR = { CRYPTO_DIP_REVERSAL: "#7c3aed", RESULTS_GAP: "#059669", BINANCE_DEMO: "#d97706" };
+export const ACCOUNT_SHORT = { CRYPTO_DIP_REVERSAL: "Crypto", RESULTS_GAP: "Equity", BINANCE_DEMO: "Binance demo" };
 
 /** Ticker tape: the total first, then each account and its open trades. */
 export function tickerItems(ov) {

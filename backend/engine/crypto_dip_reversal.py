@@ -502,13 +502,6 @@ def run_iteration(db: TradingDB, send_fn=None) -> dict:
     process_exits(db, state, candles_map, live_info, lines, broker)
     process_entries(db, state, candles_map, live_info, lines, broker)
     save_state(state)
-    from services.broker import binance_broker as binance_demo
-    if binance_demo.enabled():                       # mirror the paper book on Binance's demo account (2026-12-11); never breaks paper
-        try:
-            for ln in binance_demo.sync(state, fx=live_info.get("usdtinr")):
-                _log.info(ln)
-        except Exception as e:
-            _log.warning("Binance demo sync failed: %s", e)
     db.update_capital(ACCOUNT_ID, state["trading_capital"])
     db.record_snapshot(ACCOUNT_ID)
     if lines and send_fn:

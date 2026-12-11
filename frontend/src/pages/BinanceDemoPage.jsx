@@ -14,7 +14,7 @@ const usd = (v, d = 2) => (v == null ? "-" : `${v < 0 ? "-" : ""}$${Math.abs(Num
 const when = (s) => (s ? new Date(s).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "-");
 const P_NONE = `m-0 ${NONE}`;
 
-/** Binance futures DEMO account (fake money) that copies the crypto paper book: value curve, open positions, finished trades, every order. */
+/** Binance futures DEMO account (fake money) as Binance shows it: wallet, profit curve, open positions, waiting stop / target orders, fills. */
 export default function BinanceDemoPage() {
   const [d, setD] = useState(null);
   const [err, setErr] = useState("");
@@ -46,11 +46,12 @@ export default function BinanceDemoPage() {
   const U = (v, dp) => <span title={v == null ? undefined : `≈ ${inr(v * d.fx)}`} className="cursor-help">{usd(v, dp)}</span>;   // hover = rupees
   return (
     <div>
-      <PageHead title="Binance demo account" sub={`Same figures as Binance's futures demo (fake money) · the engine copies every crypto paper trade here (${d.enabled ? "on" : "switched off"}, ${d.leverage}x, at most ${inr(d.budget_inr)} of margin)`} />
-      <p className="-mt-2 mb-3 text-sm text-fg-2">Binance's whole demo wallet: <b>{U(d.usdt)} USDT</b> (≈ {inr(t.wallet_inr)}) · all trades on it incl. by hand: <b className={tone(t.pnl_inr)}>{signed(t.pnl_inr)}</b>. Our engine uses only its ₹1L of it.</p>
+      <PageHead title="Binance demo account" sub={`Binance's own figures for the futures demo (fake money) · the crypto strategy trades its own ₹1L here (${d.enabled ? "on" : "switched off"}, ${d.leverage}x)`}>
+        <a href="#/paper/BINANCE_DEMO" className="text-sm font-semibold text-indigo-700">The strategy's ₹1L account →</a>
+      </PageHead>
       <div className="grid grid-cols-4 gap-3 max-md:grid-cols-2">
-        <Tile label="Our money (₹1L)" value={inr(d.ours.value_inr)} sub={`in use ${inr(d.ours.margin_inr)} · free ${inr(d.ours.free_inr)}`} />
-        <Tile label="Our profit / loss" value={signed(d.ours.pnl_inr)} tone={tone(d.ours.pnl_inr)} sub="only the engine's own trades" />
+        <Tile label="Wallet" value={<>{U(d.usdt)} USDT</>} sub={`≈ ${inr(t.wallet_inr)}`} />
+        <Tile label="Profit / loss (all trades)" value={signed(t.pnl_inr)} tone={tone(t.pnl_inr)} sub="incl. open, Binance's records" />
         <Tile label="Fees + funding" value={U(t.fees_usdt + t.funding_usdt, 4)} />
         <Tile label="Open now" value={<>{d.positions.length} · {U(t.open_usdt)}</>} />
       </div>
@@ -66,24 +67,22 @@ export default function BinanceDemoPage() {
               <td className="n" data-label="Profit now"><span className={plPill(p.pnl_usdt)}>{U(p.pnl_usdt)}</span></td></tr>)}</tbody>
           </table></div>)}
       </Pane>
-      <Pane icon="receipt" title="Trades on Binance" meta={`${d.fills.length} fills · Binance keeps the last 7 days · Mirror = placed by our engine`} className="mt-4">
+      <Pane icon="receipt" title="Trades on Binance" meta={`${d.fills.length} fills · Binance keeps the last 7 days`} className="mt-4">
         {!d.fills.length ? <p className={P_NONE}>No trades on Binance in the last 7 days.</p> : (
           <div className={TABLE_WRAP}><table className={`${BLOTTER} ${CARDS}`}>
-            <thead><tr><th>When</th><th>Coin</th><th>Side</th><th className="n">Qty</th><th className="n">Price</th><th className="n">Profit</th><th className="n">Fee</th><th>Placed by</th></tr></thead>
+            <thead><tr><th>When</th><th>Coin</th><th>Side</th><th className="n">Qty</th><th className="n">Price</th><th className="n">Profit</th><th className="n">Fee</th></tr></thead>
             <tbody>{d.fills.map((o, i) => <tr key={i}><td data-label="When">{when(o.at)}</td><td className="c-name"><b>{o.coin}</b></td><td data-label="Side">{o.side === "buy" ? "Buy" : "Sell"}</td>
               <td className="n" data-label="Qty">{o.qty}</td><td className="n" data-label="Price">{U(o.price, 4)}</td>
               <td className="n" data-label="Profit">{o.pnl_usdt ? <span className={plPill(o.pnl_usdt)}>{U(o.pnl_usdt, 4)}</span> : "-"}</td>
-              <td className="n" data-label="Fee">{U(o.fee_usdt, 4)}</td><td data-label="Placed by">{o.mirror ? "Mirror" : "By hand / test"}</td></tr>)}</tbody>
+              <td className="n" data-label="Fee">{U(o.fee_usdt, 4)}</td></tr>)}</tbody>
           </table></div>)}
       </Pane>
-      <Pane fold icon="inbox" title="Engine orders vs paper" meta={`${d.orders.length} sent by the mirror · Binance fill next to the paper price`} className="mt-4">
-        {!d.orders.length ? <p className={P_NONE}>No orders yet. The next paper trade will show here.</p> : (
+      <Pane icon="clock" title={`Waiting stop / target orders (${d.waiting.length})`} meta="sit on Binance and fill the moment the price touches them" className="mt-4">
+        {!d.waiting.length ? <p className={P_NONE}>None waiting.</p> : (
           <div className={TABLE_WRAP}><table className={`${BLOTTER} ${CARDS}`}>
-            <thead><tr><th>When</th><th>Coin</th><th>Side</th><th className="n">Qty</th><th className="n">Binance fill</th><th className="n">Paper price</th><th>Result</th></tr></thead>
-            <tbody>{d.orders.map((o, i) => <tr key={i}><td data-label="When">{when(o.at)}</td><td className="c-name"><b>{o.coin}</b></td><td data-label="Side">{o.side === "buy" ? "Buy" : "Sell"}</td>
-              <td className="n" data-label="Qty">{o.qty}</td><td className="n" data-label="Binance fill">{o.fill ? U(o.fill, 4) : "-"}</td>
-              <td className="n" data-label="Paper price">{o.paper_px ? U(o.paper_px, 4) : "-"}</td>
-              <td data-label="Result" className={o.error ? "text-loss" : ""}>{o.error ? `Failed: ${o.error}` : "Filled"}</td></tr>)}</tbody>
+            <thead><tr><th>Coin</th><th>Order</th><th className="n">Price</th></tr></thead>
+            <tbody>{d.waiting.map((o, i) => <tr key={i}><td className="c-name"><b>{o.coin}</b></td><td data-label="Order">{o.type === "stop" ? "Stop (sell if it falls to)" : o.type === "target" ? "Target (sell at)" : o.type}</td>
+              <td className="n" data-label="Price">{U(o.price, 4)}</td></tr>)}</tbody>
           </table></div>)}
       </Pane>
     </div>

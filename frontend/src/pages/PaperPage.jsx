@@ -19,13 +19,14 @@ import { filterRows, sortRows, totals } from "../lib/tableFilter.js";
 
 const STRATEGY_LABEL = { dip_reversal: "Crypto dip-reversal", results_gap: "Results-day gap-up", momentum_12_1: "12-month momentum", earnings_drift: "Earnings drift (swing)" };
 const ABOUT = {
+  BINANCE_DEMO: "The same crypto dip-reversal strategy, trading its own ₹1L with real orders on Binance's futures demo (fake money): its own sizing, Binance prices and fills, the 7% stop and 15% target as real orders on Binance.",
   CRYPTO_DIP_REVERSAL: "Buys a sharp dip on 10 coins' perpetual futures, 5 seconds after every 5-minute candle closes -- but skips it when Binance open interest rose during the dip (new sellers piling in). Exits at +15%, -7%, the middle band or after 24 hours.",
   RESULTS_GAP: "Your one equity account: three strategies share it. Results gap (3x of the whole account, same day): at 09:30 it buys liquid stocks that opened 7%+ above the market after results and kept rising, and sells them at 15:20. Earnings drift (half the account): buys at the open stocks whose results jumped 4%+ vs the market on 2x volume, and sells them at the open 40 trading days later. Momentum (75% of the account, since 23 Nov 2026): on the first trading day of each month, the 20 stocks with the best 12-month return among the 300 most-traded, bought at the open and kept while they stay in the top 20. Swing holdings are cash only.",
 };
 const when = (s) => (s ? new Date(s).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "-");
 const qtyFmt = (q) => (q == null ? "-" : Number(q).toLocaleString("en-IN", { maximumFractionDigits: 4 }));
 const pxFmt = (p) => (p == null ? "-" : Number(p).toFixed(Math.abs(p) < 10 ? 4 : 2));   // small coin prices (DOGE 0.09) need more decimals
-const ACCOUNTS = ["CRYPTO_DIP_REVERSAL", "RESULTS_GAP"];
+const ACCOUNTS = ["CRYPTO_DIP_REVERSAL", "RESULTS_GAP", "BINANCE_DEMO"];
 /** "show more" with a small chevron that turns when open */
 const MORE = "group/more mt-2.5";
 const MORE_SUM = "inline-flex min-h-8 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-accent [&::-webkit-details-marker]:hidden "

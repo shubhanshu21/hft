@@ -256,13 +256,16 @@ def _live_prices(keys: list[str]) -> dict:
 
 
 PAPER_ACCOUNTS = [("CRYPTO_DIP_REVERSAL", "Crypto dip-reversal"), ("RESULTS_GAP", "Equity: results gap, drift, momentum")]
-ACCOUNT_STRATEGIES = {"CRYPTO_DIP_REVERSAL": "dip_reversal", "RESULTS_GAP": "results_gap, earnings_drift, momentum_12_1"}
+# 2026-12-11: the crypto strategy's own account on Binance's futures DEMO (fake money): its own page, but not in the Desk totals, tax or
+# paper-vs-backtest (those are the user's money)
+DEMO_ACCOUNTS = [("BINANCE_DEMO", "Crypto on Binance demo")]
+ACCOUNT_STRATEGIES = {"CRYPTO_DIP_REVERSAL": "dip_reversal", "RESULTS_GAP": "results_gap, earnings_drift, momentum_12_1", "BINANCE_DEMO": "dip_reversal"}
 LIVE_STRATEGIES = {n.strip() for v in ACCOUNT_STRATEGIES.values() for n in v.split(",")}      # RESULTS_GAP runs two (2026-10-29)
 
 
 def market_status(account: str) -> tuple[bool, str]:
     """Is this account's market open right now (IST)? Crypto never closes; NSE: weekdays 09:15-15:30, not on a trading holiday."""
-    if account in ("CRYPTO_CALM", "CRYPTO_DIP_REVERSAL"):
+    if account in ("CRYPTO_CALM", "CRYPTO_DIP_REVERSAL", "BINANCE_DEMO"):
         return True, "Crypto trades 24 hours, every day"
     start, end, name = "09:15", "15:30", "NSE"
     now = datetime.now(IST)
@@ -446,10 +449,10 @@ def paper_summary(account: str = "CRYPTO_DIP_REVERSAL") -> dict:
     con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     try:
-        if account not in dict(PAPER_ACCOUNTS):
+        if account not in dict(PAPER_ACCOUNTS + DEMO_ACCOUNTS):
             account = "CRYPTO_DIP_REVERSAL"
         tabs = []
-        for aid, label in PAPER_ACCOUNTS:
+        for aid, label in PAPER_ACCOUNTS + DEMO_ACCOUNTS:
             r = con.execute("SELECT initial_capital, current_capital FROM accounts WHERE account_id = ?", (aid,)).fetchone()
             n = con.execute("SELECT COUNT(*) FROM positions WHERE account_id = ? AND status = 'OPEN'", (aid,)).fetchone()[0]
             if r:
@@ -471,15 +474,15 @@ def paper_summary(account: str = "CRYPTO_DIP_REVERSAL") -> dict:
             ledger = []
     finally:
         con.close()
-    live = {} if account in ("CRYPTO_CALM", "CRYPTO_DIP_REVERSAL") else _live_prices([p["instrument_key"] for p in pos if p.get("instrument_key")])   # crypto: Delta Exchange India prices
-    value = {"RESULTS_GAP": _value_results_gap, "CRYPTO_CALM": _value_crypto, "CRYPTO_DIP_REVERSAL": _value_crypto}[account]
+    live = {} if account in ("CRYPTO_CALM", "CRYPTO_DIP_REVERSAL", "BINANCE_DEMO") else _live_prices([p["instrument_key"] for p in pos if p.get("instrument_key")])   # crypto: Delta Exchange India prices
+    value = {"RESULTS_GAP": _value_results_gap, "CRYPTO_CALM": _value_crypto, "CRYPTO_DIP_REVERSAL": _value_crypto, "BINANCE_DEMO": _value_crypto}[account]
     for p in pos:
         value(p, live)
     if acc:
         acc = dict(acc)
         acc["margin_used"] = round(sum(p["margin_used"] for p in pos), 2)
         acc["free_cash"] = round(acc["current_capital"] - acc["margin_used"], 2)
-        if account in ("CRYPTO_CALM", "CRYPTO_DIP_REVERSAL"):
+        if account in ("CRYPTO_CALM", "CRYPTO_DIP_REVERSAL", "BINANCE_DEMO"):
             open_pnl = sum(p.get("net_if_sold") or 0 for p in pos)
             acc["pretax_value"] = round(acc["current_capital"] + open_pnl, 2)
     try:                                                          # engine alive? (same checks as the Telegram monitor)
@@ -803,7 +806,7 @@ def snapshot_open(summary=None, db=None) -> dict:
     from core.paths import DB_DIR
     from engine.database import TradingDB
     summary, db, out = summary or paper_summary, db or TradingDB(DB_DIR / "paper_trading.db"), {}
-    for aid, _ in PAPER_ACCOUNTS:
+    for aid, _ in PAPER_ACCOUNTS + DEMO_ACCOUNTS:
         try:
             pos = summary(aid).get("positions") or []
         except Exception as e:
