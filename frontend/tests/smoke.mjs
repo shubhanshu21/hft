@@ -5,7 +5,7 @@ import { chromium } from "playwright-core";
 
 const BASE = process.argv[2] || "https://127.0.0.1/";
 const PAGES = [
-  ["today", ["Total value", "Portfolio value", "Open positions", "Engine schedule", "Latest fills", "Desk"]],
+  ["today", ["Total value", "Portfolio value", "Open positions", "Engine schedule", "Latest fills", "Paid from the accounts", "Desk"]],
   ["paper/CRYPTO_DIP_REVERSAL", ["Crypto dip-reversal", "11 coins", "Account value", "Open positions", "Closed trades"]],
   ["binance", ["Binance demo account", "Strategy's ₹1L account", "Closed trades", "Trades on Binance"]],
   ["paper/RESULTS_GAP", ["Equity: results gap, drift, momentum", "Account value", "Open positions", "Closed trades"]],

@@ -117,13 +117,84 @@ def reminder(est: dict, today: date, sent: dict) -> str | None:
         "Pay at incometax.gov.in → e-Pay Tax → Advance Tax (100). Estimate from paper trades; confirm with a CA."])
 
 
+PAID_NOTE = "Income tax FY"
+
+
+def pay_plan(rows: list[dict], paid: list[tuple], today: date, s: dict | None = None) -> list[tuple[str, float, str]]:
+    """Tax to take out of the paper accounts now (2026-12-12, user: "I need everything realistic"): this year's advance-tax share once its
+    date has passed (only when the year's tax is >= Rs10k, s.208), and last year's full tax on the first run after 31 March. Split by
+    each account's profit in that year. `paid` = (account, amount, note) withdrawals already made (amount negative).
+    shortcut: tax paid that later losses make too much is not given back (a refund only comes after filing)."""
+    s = s or settings()
+    fy_now, out = T.fy_of(today), []
+    for fy, as_of in ((fy_now - 1, date(fy_now, 3, 31)), (fy_now, today)):
+        tax = estimate(rows, as_of, s)["tax_so_far"]
+        if fy == fy_now:
+            pct = max([p for d, p in due_dates(fy) if d <= today], default=0.0) if tax >= T.ADVANCE_MIN else 0.0
+        else:
+            pct = 1.0
+        note = f"{PAID_NOTE}{T.fy_name(fy)}"
+        need = pct * tax - sum(-float(a) for _, a, n in paid if str(n or "").startswith(note))
+        if need < 1:
+            continue
+        prof = {}
+        for r in rows:
+            d = date.fromisoformat(r["exit_dt"][:10])
+            if T.fy_of(d) == fy and d <= as_of:
+                prof[r["account_id"]] = prof.get(r["account_id"], 0.0) + float(r["net_pnl"])
+        prof = {a: v for a, v in prof.items() if v > 0}
+        total = sum(prof.values())
+        out += [(a, round(need * v / total, 2), f"{note} (advance)" if fy == fy_now else note) for a, v in sorted(prof.items()) if total]
+    return out
+
+
+def load_paid(db=DB_DIR / "paper_trading.db") -> list[tuple]:
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        return list(con.execute("SELECT account_id, amount, note FROM deposits WHERE amount < 0 AND note LIKE ?", (PAID_NOTE + "%",)))
+    finally:
+        con.close()
+
+
+def desk(today: date, rows=None, paid=None) -> dict:
+    """The Desk's tax card: estimate + tax already paid from each account this year and what is due but not paid yet."""
+    rows = load_rows() if rows is None else rows
+    paid = load_paid() if paid is None else paid
+    note = f"{PAID_NOTE}{T.fy_name(T.fy_of(today))}"
+    by = {}
+    for a, amt, n in paid:
+        if str(n or "").startswith(note):
+            by[a] = round(by.get(a, 0.0) - float(amt), 2)
+    return estimate(rows, today) | {"paid": by, "paid_total": round(sum(by.values())),
+                                    "unpaid_due": round(sum(x for _, x, _ in pay_plan(rows, paid, today)))}
+
+
+def pay(today: date) -> list[str]:
+    """Take the tax out now, at most each account's free cash (the rest is retried on the next nightly run). Returns lines for Telegram."""
+    from engine.account_money import _free_cash, move_money
+    lines = []
+    for acct, amt, note in pay_plan(load_rows(), load_paid(), today):
+        take = round(min(amt, max(_free_cash(acct), 0.0)), 2)
+        if take >= 1:
+            move_money(acct, "withdraw", take, note=note)
+        lines.append(f"{acct}: paid Rs{take:,.0f} ({note})" + (f", Rs{amt - take:,.0f} waits for free cash" if amt - take >= 1 else ""))
+    return lines
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--telegram", action="store_true")
+    ap.add_argument("--pay", action="store_true", help="take the due tax out of the paper accounts")
     a = ap.parse_args()
     today = date.today()
     est = estimate(load_rows(), today)
     print(est)
+    if a.pay:
+        lines = pay(today)
+        print("\n".join(lines) or "no tax due now")
+        if lines and a.telegram:
+            from services.utils.telegram import message, send
+            send(message("🧾", "Income tax paid from the paper accounts", lines))
     if a.telegram:
         sent = read_json(STATE)
         text = reminder(est, today, sent)

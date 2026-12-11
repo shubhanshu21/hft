@@ -556,7 +556,7 @@ def overview(now: datetime | None = None, summary=None) -> dict:
     recent.sort(key=lambda t: str(t.get("exit_dt") or ""), reverse=True)
     try:                                                          # one person's income tax across both accounts (engine/tax_estimate.py)
         from engine import tax_estimate as TE
-        tax = TE.estimate(TE.load_rows(), now.date())
+        tax = TE.desk(now.date())
     except Exception:                                             # the Desk must never break on it
         traceback.print_exc(); tax = None
     return {"as_of": now.isoformat(timespec="seconds"), "accounts": accounts, "totals": totals, "recent": recent[:12], "tax": tax, "alerts": _safe(alerts)}
@@ -727,7 +727,7 @@ class Handler(BaseHTTPRequestHandler):
                 TE.save_settings(body if isinstance(body, dict) else {})
             except ValueError as e:
                 return self._send(HTTPStatus.BAD_REQUEST, {"error": str(e)})
-            return self._send(200, TE.estimate(TE.load_rows(), datetime.now(IST).date()))
+            return self._send(200, TE.desk(datetime.now(IST).date()))
         m = re.fullmatch(r"/api/backtests/([0-9a-f]{12})/label", urlparse(self.path).path.rstrip("/"))
         if m:
             run = load(m.group(1))
