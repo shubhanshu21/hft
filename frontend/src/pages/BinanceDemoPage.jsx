@@ -50,9 +50,7 @@ export default function BinanceDemoPage() {
   const U = (v, dp) => <span title={v == null ? undefined : `≈ ${inr(v * d.fx)}`} className="cursor-help">{usd(v, dp)}</span>;   // hover = rupees
   return (
     <div>
-      <PageHead title="Binance demo account" sub={`Binance's own figures for the futures demo (fake money) · the crypto strategy trades its own ₹1L here (${d.enabled ? "on" : "switched off"}, ${d.leverage}x)`}>
-        <a href="#/paper/BINANCE_DEMO" className="text-sm font-semibold text-indigo-700">The strategy's ₹1L account →</a>
-      </PageHead>
+      <PageHead title="Binance demo account" sub={`Binance's own figures for the futures demo (fake money) · the crypto strategy trades its own ₹1L here (${d.enabled ? "on" : "switched off"}, ${d.leverage}x)`} />
       {acct?.account && <StrategyAccount a={acct} />}
       <h2 className="m-0 mt-6 mb-2 text-sm font-bold text-gray-900">On Binance (its own figures, the whole demo wallet)</h2>
       <div className="grid grid-cols-4 gap-3 max-md:grid-cols-2">
@@ -64,16 +62,7 @@ export default function BinanceDemoPage() {
       <Pane icon="chart" title="Binance profit / loss since the demo account began" meta={`in rupees at ₹${d.fx.toFixed(2)} a dollar · Binance's own records (realized profit, fees, funding)`} className="mt-4">
         <div ref={box} className="h-[300px] max-sm:h-[240px]" />
       </Pane>
-      <Pane fold icon="coins" title={`Open on Binance demo (${d.positions.length})`} className="mt-4">
-        {!d.positions.length ? <p className={P_NONE}>Nothing open.</p> : (
-          <div className={TABLE_WRAP}><table className={`${BLOTTER} ${CARDS}`}>
-            <thead><tr><th>Coin</th><th className="n">Qty</th><th className="n">Bought at</th><th className="n">Now</th><th className="n">Profit now</th></tr></thead>
-            <tbody>{d.positions.map((p) => <tr key={p.coin}><td className="c-name"><b>{p.coin}</b></td><td className="n" data-label="Qty">{p.qty}</td>
-              <td className="n" data-label="Bought at">{U(p.entry, 4)}</td><td className="n" data-label="Now">{U(p.mark, 4)}</td>
-              <td className="n" data-label="Profit now"><span className={plPill(p.pnl_usdt)}>{U(p.pnl_usdt)}</span></td></tr>)}</tbody>
-          </table></div>)}
-      </Pane>
-      <Pane fold icon="receipt" title="Trades on Binance" meta={`${d.fills.length} fills · Binance keeps the last 7 days`} className="mt-4">
+      <Pane fold icon="receipt" title="Trades on Binance" meta={`${d.fills.length} single buys and sells, incl. trades by hand · Binance keeps the last 7 days · the strategy's trades are above`} className="mt-4">
         {!d.fills.length ? <p className={P_NONE}>No trades on Binance in the last 7 days.</p> : (
           <div className={TABLE_WRAP}><table className={`${BLOTTER} ${CARDS}`}>
             <thead><tr><th>When</th><th>Coin</th><th>Side</th><th className="n">Qty</th><th className="n">Price</th><th className="n">Profit</th><th className="n">Fee</th></tr></thead>
