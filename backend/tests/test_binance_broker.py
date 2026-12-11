@@ -76,6 +76,20 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class TestFillPrice(unittest.TestCase):
+    def test_market_order_waits_for_the_real_fill_price(self):
+        b = BD.BinanceDemo.__new__(BD.BinanceDemo)
+        calls = []
+        def req(m, path, params=None):
+            calls.append((m, path))
+            return {"orderId": 7, "avgPrice": "0.00"} if m == "POST" or len(calls) < 3 else {"orderId": 7, "avgPrice": "0.7694", "status": "FILLED"}
+        b._req = req
+        with mock.patch.object(BD.time, "sleep"):
+            r = b.market("XRP", "buy", 20, False)
+        self.assertEqual(float(r["avgPrice"]), 0.7694)
+        self.assertEqual(calls[0], ("POST", "/fapi/v1/order"))
+
+
 class TestStatus(unittest.TestCase):
     def test_round_trips_pair_buys_and_sells(self):
         orders = [{"coin": "ZEC", "side": "buy", "qty": 1, "fill": 700, "at": "a"}, {"coin": "BTC", "side": "buy", "qty": 1, "fill": 0, "at": "b", "error": "x"},

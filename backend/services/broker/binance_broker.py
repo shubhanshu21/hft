@@ -79,7 +79,13 @@ class BinanceDemo:
              "newOrderRespType": "RESULT"}
         if reduce_only:
             p["reduceOnly"] = "true"
-        return self._req("POST", "/fapi/v1/order", p)
+        r = self._req("POST", "/fapi/v1/order", p)
+        for _ in range(5):          # the demo answers before the fill (avgPrice "0", seen 2026-12-11): ask for the order until it has a price
+            if float(r.get("avgPrice") or 0) > 0:
+                break
+            time.sleep(0.4)
+            r = self._req("GET", "/fapi/v1/order", {"symbol": p["symbol"], "orderId": r["orderId"]})
+        return r
 
 
 def round_step(qty: float, step: float) -> float:
