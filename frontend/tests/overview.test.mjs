@@ -67,3 +67,12 @@ test("3D towers: centred row, tallest = biggest account, broken accounts left ou
   assert.equal(t[0].height, 4); assert.equal(t[1].height, 2.3);
   assert.deepEqual(towerLayout([]), []);
 });
+
+import { barScale } from "../src/lib/overview.js";
+test("barScale: the tallest of any value or start money fills the bar height", () => {
+  const { h, top } = barScale([{ value: 302072, start: 330000 }, { value: 102237, start: 100000 }]);
+  assert.equal(top, 200);
+  assert.equal(h(330000), 1);
+  assert.ok(Math.abs(h(102237) - 0.3098) < 1e-3);
+  assert.equal(h(-5), 0);
+});

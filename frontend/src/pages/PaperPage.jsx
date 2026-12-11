@@ -13,7 +13,7 @@ import { useTheme, withAlpha } from "../hooks/useTheme.js";
 import { useCountUp } from "../hooks/useCountUp.js";
 import { inr, longDate, signed, tone, whyText, inrWords } from "../lib/format.js";
 import { ACCOUNT_COLOR, ACCOUNT_SHORT } from "../lib/overview.js";
-import { dayChange, dayKey, pnlByDay } from "../lib/pnl.js";
+import { chartRows, dayChange, dayKey, pnlByDay } from "../lib/pnl.js";
 import { filterRows, sortRows, totals } from "../lib/tableFilter.js";
 
 const STRATEGY_LABEL = { dip_reversal: "Crypto dip-reversal", results_gap: "Results-day gap-up", momentum_12_1: "12-month momentum", earnings_drift: "Earnings drift (swing)" };
@@ -70,7 +70,8 @@ export default function PaperPage({ accountId }) {
     const chart = createChart(box.current, baseOptions(colors, 260));
     const money = { type: "custom", formatter: signed };            // the axis reads in rupees of profit / loss: +₹1,754 / -₹12,000
     const initial = d.account?.initial_capital ?? 0;
-    const pnl = pnlByDay(d.equity.map((e) => [e.date, e.current_capital, e.ts]), initial, d.deposits);
+    const live = (d.account?.current_capital ?? 0) + (d.positions ?? []).reduce((a, p) => a + (p.profit_now ?? 0), 0);
+    const pnl = pnlByDay(chartRows(d.equity, new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), live), initial, d.deposits);
     const s = chart.addBaselineSeries({ baseValue: { type: "price", price: 0 }, lineWidth: 2, priceLineVisible: false, priceFormat: money,
       topLineColor: colors.gain, topFillColor1: withAlpha(colors.gain, 0.3), topFillColor2: withAlpha(colors.gain, 0.03),
       bottomLineColor: colors.loss, bottomFillColor1: withAlpha(colors.loss, 0.03), bottomFillColor2: withAlpha(colors.loss, 0.3),
@@ -154,7 +155,7 @@ export default function PaperPage({ accountId }) {
           </div>
           <div className="mt-4 mb-2 flex flex-wrap items-baseline gap-x-2.5 gap-y-1"><h2 className="m-0 text-sm font-bold text-gray-900">Profit / loss by day</h2>{loadedAt && <span className="text-xs text-muted">updated {loadedAt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}, every minute</span>}</div>
           {d.equity.length > 1 ? <div className="relative h-[380px] max-sm:h-[260px]"><div ref={box} className="absolute inset-0 overflow-hidden rounded-lg" /><div ref={tip} className="pointer-events-none absolute top-2.5 left-0 z-[3] grid min-w-[150px] gap-px rounded-[10px] border border-line bg-panel px-3 pt-[9px] pb-2.5 text-xs text-muted shadow-[0_8px_24px_rgba(11,18,32,.10)] [&[hidden]]:hidden" hidden /></div> : <p className={P_NONE}>The line starts after the account's second day; today it is {inr(d.equity[0]?.current_capital ?? acc.initial_capital ?? 0)}.</p>}
-          {d.vs_backtest?.expected && <p className="mt-1.5 mb-0 flex items-center gap-1.5 text-xs text-muted"><i className="ml-2 inline-block h-[3px] w-[18px] shrink-0 rounded-sm bg-linear-to-r from-gain from-50% to-loss to-50%" />profit / loss from sold trades, green above the start and red below <i className="ml-2 inline-block h-0 w-[18px] shrink-0 [border-top:2px_dashed_var(--muted)]" />its backtest over the same days, incl. open trades (checked nightly)</p>}
+          {d.vs_backtest?.expected && <p className="mt-1.5 mb-0 flex items-center gap-1.5 text-xs text-muted"><i className="ml-2 inline-block h-[3px] w-[18px] shrink-0 rounded-sm bg-linear-to-r from-gain from-50% to-loss to-50%" />profit / loss incl. open trades (open part saved nightly; today live), green above the start and red below <i className="ml-2 inline-block h-0 w-[18px] shrink-0 [border-top:2px_dashed_var(--muted)]" />its backtest over the same days, incl. open trades (checked nightly)</p>}
         </div>
           {/* 2026-12-11: these sit under the chart so the left column has no empty gap beside the tall Engine + Money cards */}
           <div className="grid grid-cols-3 items-start gap-4 max-[760px]:grid-cols-1">

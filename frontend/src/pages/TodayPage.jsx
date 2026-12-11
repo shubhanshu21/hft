@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getPaper } from "../api/client.js";
 import { inr, signed, tone, whyText, inrWords } from "../lib/format.js";
 import { ACCOUNT_COLOR, ACCOUNT_SHORT, donutSlices, nextRun, pctOf, statusTone, sumByDate } from "../lib/overview.js";
@@ -10,16 +10,15 @@ import PageHead from "../components/ui/PageHead.jsx";
 import Pane from "../components/ui/Pane.jsx";
 import Tile from "../components/ui/Tile.jsx";
 import TaxPane from "../components/desk/TaxPane.jsx";
+import AccountBars from "../components/desk/AccountBars.jsx";
+import AlertsPane from "../components/desk/AlertsPane.jsx";
 import { BLOTTER, CARD, ERROR, FLASH_ROW, NONE, TABLE_WRAP, led } from "../lib/ui.js";
 
 const P_NONE = `m-0 ${NONE}`;
 const TAG = "inline-flex items-center rounded-md bg-[color-mix(in_srgb,var(--c)_12%,#fff)] px-2 py-[3px] text-xs font-bold text-(--c)";
 const LIST = "m-0 list-none p-0 [&>li]:grid [&>li]:items-center [&>li]:border-t [&>li]:border-line [&>li:first-child]:border-t-0";
 const SUB = "block text-xs font-normal text-muted";
-const TOWERS = "relative h-full min-h-[320px] max-[900px]:min-h-[250px]";   // same box as AccountTowers while it loads
 
-const AccountTowers = lazy(() => import("../components/three/AccountTowers.jsx"));   // three.js only loads here
-const webgl = () => { try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { return false; } };
 
 const WHAT = { CRYPTO_DIP_REVERSAL: "Perpetual futures", RESULTS_GAP: "NSE intraday + swing" };
 const when = (s) => (s ? new Date(s).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "-");
@@ -45,7 +44,7 @@ export default function TodayPage() {
     });
   }, [d, curve]);
   const total = useCountUp(d?.totals.value ?? 0);
-  const [threeOk, setThreeOk] = useState(() => webgl());
+  const threeOk = true;                              // the hero chart box always shows (bar chart since 2026-12-11)
 
   if (error && !d) return <div className={`${CARD} ${ERROR}`} role="alert">{error}</div>;
   if (!d) return <div className={`${CARD} text-sm text-muted`}>Loading your accounts...</div>;
@@ -61,16 +60,14 @@ export default function TodayPage() {
     <div>
       <PageHead title="Desk" sub="Every paper account, live: its value, open trades and what each engine does next." />
       {threeOk && (
-        <section className="relative mb-4 grid min-h-[320px] grid-cols-[minmax(240px,.9fr)_2fr] items-stretch overflow-hidden rounded-[18px] border border-gray-200 bg-white shadow-xs transition-transform duration-[180ms] ease-out will-change-transform [transform:perspective(1000px)_rotateX(var(--rx,0deg))_rotateY(var(--ry,0deg))] motion-reduce:[transform:none] max-[900px]:min-h-0 max-[900px]:grid-cols-1" data-tilt="1.5">
+        <section className="relative mb-4 grid min-h-[320px] grid-cols-[minmax(240px,.9fr)_2fr] items-stretch overflow-hidden rounded-[18px] border border-gray-200 bg-white shadow-xs max-[900px]:min-h-0 max-[900px]:grid-cols-1">
           <div className="z-[1] flex flex-col justify-center gap-1.5 px-[30px] py-7 max-[900px]:px-5 max-[900px]:pt-5 max-[900px]:pb-0">
             <span className="text-sm font-semibold text-muted">Your paper accounts</span>
             <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><b className="text-3xl leading-[1.05] max-sm:text-2xl font-bold tracking-[-.02em] text-fg tabular-nums">{inr(total)}</b><span className="text-sm font-medium tracking-normal text-muted">{inrWords(total)}</span></span>
             <small className={`text-sm font-semibold ${tone(gain)}`}>{signed(gain)} since start · {d.accounts.length} accounts</small>
-            <p className="mt-2.5 mb-0 max-w-[34ch] text-sm leading-normal text-fg-2">Each tower is one account, as tall as its money. Hover to lift it, click to open.</p>
+            <p className="mt-2.5 mb-0 max-w-[34ch] text-sm leading-normal text-fg-2">Each bar is one account, as tall as its money; the dashed line is the money put in. Click a bar to open it.</p>
           </div>
-          <Suspense fallback={<div className={TOWERS} />}>
-            <AccountTowers accounts={ok} onFail={() => setThreeOk(false)} />
-          </Suspense>
+          <AccountBars accounts={ok} />
         </section>)}
       <section className={`mb-4 grid gap-3 max-xl:grid-cols-2 ${threeOk ? "grid-cols-4" : "grid-cols-[1.5fr_repeat(4,minmax(0,1fr))]"}`}>
         {/* the 3D box above already shows the total in big type */}
@@ -157,6 +154,7 @@ export default function TodayPage() {
         </Pane>
 
         {d.tax && <TaxPane tax={d.tax} />}
+        {d.alerts && <AlertsPane a={d.alerts} />}
 
         <Pane fold icon="coins" title="Open positions" meta={`${positions.length} live · prices every minute`} className="col-span-8 max-[1280px]:col-span-12">
           {!positions.length ? <p className={P_NONE}>Nothing open. Each engine buys on its own signal; the schedule shows when each one looks next.</p> : (

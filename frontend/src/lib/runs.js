@@ -35,8 +35,8 @@ export function runNote(r) {
   const lev = p.leverage ?? p.parts?.find((x) => x.strategy === "results_gap")?.params?.leverage;
   if (lev) bits.push(`${lev}x`);
   bits.push(!p.tax ? "before tax" : p.tax === "none" ? "tax off" : "after tax");
-  const old = !p.tax || (!!p.parts?.length && (r.created ?? "") < ONE_POT_FROM);
-  return { text: bits.join(" · "), old };
+  const why = [!p.tax && "made before income tax", !!p.parts?.length && (r.created ?? "") < ONE_POT_FROM && "strategies had separate money, not one pot"].filter(Boolean);
+  return { text: bits.join(" · "), old: why.length > 0, why: why.join("; ") };
 }
 
 // Two saved runs side by side on Research (2026-12-10): rows of [label, a, b] from each run's list metrics; "-" when missing.
@@ -48,3 +48,11 @@ export function compareRows(a, b) {
   return [["Dates", dates2(a), dates2(b)], ...rows.map(([k, f]) => [k, f(a?.metrics ?? {}), f(b?.metrics ?? {})])];
 }
 const dates2 = (r) => `${r?.params?.start ?? "?"} → ${r?.params?.end ?? "?"}`;
+
+// A run's account value as % change from its first value, one point per day (last value of a day), for CompareChart.
+export function growthLine(result) {
+  const eq = result?.equity ?? [], days = result?.days ?? [], out = new Map();
+  if (!eq.length || !eq[0]) return [];
+  days.forEach((d, i) => out.set(String(d).slice(0, 10), (eq[i] / eq[0] - 1) * 100));
+  return [...out].map(([time, value]) => ({ time, value }));
+}

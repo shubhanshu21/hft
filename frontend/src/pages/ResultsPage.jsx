@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+const CompareChart = lazy(() => import("../components/charts/CompareChart.jsx"));
 import ReplayView from "../components/replay/ReplayView.jsx";
 import Pane from "../components/ui/Pane.jsx";
 import Icon from "../components/ui/Icon.jsx";
@@ -23,6 +24,8 @@ export default function ResultsPage({ runId }) {
   const [naming, setNaming] = useState(null);        // text while renaming
   const [q, setQ] = useState("");
   const [vs, setVs] = useState("");                  // id of a second saved run to compare with
+  const [vsResult, setVsResult] = useState(null);     // its full result, for the curves chart
+  useEffect(() => { setVsResult(null); if (vs) getRun(vs).then((r) => setVsResult(r.result ?? null)).catch(() => {}); }, [vs]);
 
   const refresh = () => listRuns().then((r) => setSaved(r.filter((x) => x.status === "done"))).catch(() => {});
   useEffect(() => { listSamples().then(setSamples).catch(() => {}); refresh(); }, [runId]);
@@ -67,7 +70,7 @@ export default function ResultsPage({ runId }) {
             const r = it.run, ret = r?.metrics?.return_pct;
             return (
               <a key={it.key} href={`#/results/${it.key}`} className={runItem(it.key === key)}>
-                <span className={RUN_TITLE}>{r ? title(r) : `Example: ${it.sample.title}`}<small>{r ? `${r.market} · ${dates(r)}` : "shipped example"}</small>{r && (() => { const n = runNote(r); return <small>{n.text}{n.old && <span className="ml-1.5 rounded bg-[#fef3c7] px-1 text-[#92400e]" title="Made before income tax or the one-pot equity replay -- run it again for today's rules">old rules</span>}</small>; })()}</span>
+                <span className={RUN_TITLE}>{r ? title(r) : `Example: ${it.sample.title}`}<small>{r ? `${r.market} · ${dates(r)}` : "shipped example"}</small>{r && (() => { const n = runNote(r); return <small>{n.text}{n.old && <span className="ml-1.5 rounded bg-[#fef3c7] px-1 text-[#92400e]" title={`${n.why} -- run it again for today's rules`}>old rules: {n.why}</span>}</small>; })()}</span>
                 {ret != null && <b className={ret >= 0 ? "up" : "down"}>{ret >= 0 ? "+" : ""}{Math.round(ret)}%</b>}
               </a>);
           })}
@@ -105,6 +108,8 @@ export default function ResultsPage({ runId }) {
               <thead><tr><th /><th className="n">{title(current)}</th><th className="n">{title(o)}</th></tr></thead>
               <tbody>{compareRows(current, o).map(([k, a, b]) => <tr key={k}><td>{k}</td><td className="n">{a}</td><td className="n">{b}</td></tr>)}</tbody>
             </table></div>
+            {loaded?.result && vsResult && <div className="mt-3"><p className="m-0 mb-1.5 text-xs text-muted">Account value, % change from each run's own start money (solid: this run, dashed: the other)</p>
+              <Suspense fallback={null}><CompareChart a={loaded.result} b={vsResult} labels={[title(current), title(o)]} /></Suspense></div>}
           </div>); })()}
         {error && <div className={`${CARD} ${ERROR}`} role="alert">{error}</div>}
         {!loaded && !error && <div className={`${CARD} text-sm text-muted`}>{key ? "Loading..." : "No results yet. Run a backtest to see one here."}</div>}

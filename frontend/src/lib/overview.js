@@ -57,3 +57,9 @@ export function towerLayout(accounts, gap = 2.1) {
   const max = Math.max(1, ...ok.map((a) => a.value));
   return ok.map((a, i) => ({ id: a.id, x: (i - (ok.length - 1) / 2) * gap, height: 0.6 + 3.4 * (a.value / max) }));
 }
+
+// Desk bar chart scale (2026-12-11): h(v) = share of the tallest bar (value or start money), top = tallest bar in px.
+export function barScale(accounts, top = 200) {
+  const max = Math.max(1, ...accounts.flatMap((a) => [a.value ?? 0, a.start ?? 0]));
+  return { h: (v) => Math.max(0, v ?? 0) / max, top };
+}

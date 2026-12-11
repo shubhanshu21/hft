@@ -174,6 +174,8 @@ class TradingDB:
                 "ALTER TABLE positions ADD COLUMN strategy TEXT DEFAULT 'scalping'",
                 "ALTER TABLE positions ADD COLUMN state TEXT",
                 "ALTER TABLE trades    ADD COLUMN strategy TEXT DEFAULT 'scalping'",
+                # 2026-12-11: profit of the open trades at the snapshot (nightly, engine.backtest_api --snapshot-open); NULL = not known
+                "ALTER TABLE portfolio_snapshots ADD COLUMN open_pnl REAL",
             ]:
                 try:
                     conn.execute(migration_sql)
@@ -489,6 +491,13 @@ class TradingDB:
                 (account_id,),
             ).fetchone()
             return row["peak"] if row and row["peak"] is not None else None
+
+    def set_latest_open_pnl(self, account_id: str, value: float) -> bool:
+        """Put the open trades' profit on the account's newest snapshot; False when it has none."""
+        with self._get_conn() as conn:
+            cur = conn.execute("UPDATE portfolio_snapshots SET open_pnl = ? WHERE id = (SELECT MAX(id) FROM portfolio_snapshots WHERE account_id = ?)",
+                               (round(float(value), 2), account_id))
+            return cur.rowcount == 1
 
     def record_snapshot(self, account_id: str = "DRYRUN_ACCOUNT") -> None:
         now = datetime.now(IST)

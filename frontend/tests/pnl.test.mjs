@@ -46,3 +46,11 @@ test("a top-up after the day's snapshot time is not counted in it (2026-12-11: 1
   assert.deepEqual(pnlByDay(rows, 330000, dep).map((p) => p.value), [-28374, -28374, -28374]);
   assert.deepEqual(pnlByDay([["2026-12-10", 301626]], 330000, dep).map((p) => p.value), [-28374]);   // day-only backtest row: whole day
 });
+
+import { chartRows } from "../src/lib/pnl.js";
+test("chart rows: booked + saved open profit; today = the live value", () => {
+  const eq = [{ date: "2026-12-09", current_capital: 100000, open_pnl: 1500, ts: "a" }, { date: "2026-12-10", current_capital: 99000, ts: "b" },
+    { date: "2026-12-11", current_capital: 99000, open_pnl: 200, ts: "c" }];
+  assert.deepEqual(chartRows(eq, "2026-12-11", 100754, "now"), [["2026-12-09", 101500, "a"], ["2026-12-10", 99000, "b"], ["2026-12-11", 100754, "now"]]);
+  assert.deepEqual(chartRows(eq, "2026-12-12", 100754, "now")[2], ["2026-12-11", 99200, "c"]);   // no snapshot today yet: leave the days alone
+});

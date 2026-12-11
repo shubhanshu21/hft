@@ -29,6 +29,23 @@ _log = logging.getLogger("telegram")
 ENABLED = bool(_BOT_TOKEN and _CHAT_ID)
 
 
+def remember(text: str, ok: bool, path=None) -> None:
+    """Keep the last 20 messages' time, result and first line for the website's Desk (2026-12-11). Never raises.
+    shortcut: two processes sending in the same instant can drop one line; fine for a status list, use a DB table if it must be complete."""
+    try:
+        import re
+        from datetime import datetime, timedelta, timezone
+        from core.atomic_io import read_json, write_json
+        from core.paths import CACHE_DIR
+        path = path or CACHE_DIR / "telegram_log.json"
+        first = re.sub(r"<[^>]+>", "", text).strip().splitlines()[0][:120] if text.strip() else ""
+        items = (read_json(path).get("items") or [])[-19:]
+        items.append({"at": datetime.now(timezone(timedelta(hours=5, minutes=30))).isoformat(timespec="seconds"), "ok": ok, "text": first})
+        write_json(path, {"items": items})
+    except Exception as exc:
+        _log.warning("Telegram log not saved: %s", exc)
+
+
 def send(text: str, parse_mode: str = "HTML") -> bool:
     """Send a Telegram message. Returns False (and logs) on any failure or if unconfigured."""
     if not ENABLED:
@@ -41,10 +58,13 @@ def send(text: str, parse_mode: str = "HTML") -> bool:
         )
         if resp.status_code != 200:
             _log.warning("Telegram send failed: HTTP %s %s", resp.status_code, resp.text[:200])
+            remember(text, False)
             return False
+        remember(text, True)
         return True
     except Exception as exc:
         _log.warning("Telegram send raised: %s", exc)
+        remember(text, False)
         return False
 
 

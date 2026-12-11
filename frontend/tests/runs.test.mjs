@@ -47,9 +47,9 @@ test("a past full year stays as picked; last 12 months rolls forward; nothing sa
 import { runNote } from "../src/lib/runs.js";
 test("runNote: money, leverage, tax and old-rule flag", () => {
   const combo = { created: "2026-12-10T18:20:00+00:00", params: { capital: 300000, tax: "law", parts: [{ strategy: "results_gap", params: { leverage: 3 } }] } };
-  assert.deepEqual(runNote(combo), { text: "₹3L · 3x · after tax", old: false });
-  assert.equal(runNote({ ...combo, created: "2026-12-10T12:00:00+00:00" }).old, true);           // separate money, before one pot
-  assert.deepEqual(runNote({ params: { capital: 50000, leverage: 3 } }), { text: "₹50,000 · 3x · before tax", old: true });
+  assert.deepEqual(runNote(combo), { text: "₹3L · 3x · after tax", old: false, why: "" });
+  assert.equal(runNote({ ...combo, created: "2026-12-10T12:00:00+00:00" }).why, "strategies had separate money, not one pot");           // separate money, before one pot
+  assert.deepEqual(runNote({ params: { capital: 50000, leverage: 3 } }), { text: "₹50,000 · 3x · before tax", old: true, why: "made before income tax" });
   assert.equal(runNote({ params: { capital: 1e5, tax: "none" } }).text, "₹1L · tax off");
 });
 
@@ -61,4 +61,11 @@ test("compareRows: the same metric for both runs, '-' when one lacks it", () => 
   assert.deepEqual(rows["End, before tax"], ["₹16,85,000", "₹9,61,000"]);              // no tax run: before = end
   assert.deepEqual(rows["Worst fall"], ["-23.1%", "-"]);
   assert.deepEqual(rows.Dates, ["2023-01-01 → 2026-12-09", "2023-01-01 → 2026-12-09"]);
+});
+
+import { growthLine } from "../src/lib/runs.js";
+test("growthLine: % from the start, one point per day", () => {
+  assert.deepEqual(growthLine({ days: ["2026-01-01", "2026-01-02", "2026-01-02T15:00"], equity: [100000, 110000, 150000] }),
+    [{ time: "2026-01-01", value: 0 }, { time: "2026-01-02", value: 50 }]);
+  assert.deepEqual(growthLine({}), []);
 });

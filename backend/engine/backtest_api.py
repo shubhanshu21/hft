@@ -377,6 +377,23 @@ def backtest_check(account: str, path=None) -> dict | None:
             "only_paper": r["only_paper"][-10:], "only_backtest": r["only_backtest"][-10:], "avg_fill_gap_pct": r.get("avg_fill_gap_pct")}
 
 
+def _safe(fn):
+    try:
+        return fn()
+    except Exception:                                               # the Desk must load even if a status file is odd
+        return None
+
+
+def alerts(cache=None, db_dir=None) -> dict:
+    """Telegram status for the Desk (2026-12-11): problems the engine monitor has open now (and since when), the last messages sent."""
+    from core.atomic_io import read_json
+    from core.paths import CACHE_DIR, DB_DIR
+    from services.utils import telegram as TG
+    problems = read_json((db_dir or DB_DIR) / "engine_monitor_state.json")
+    recent = (read_json((cache or CACHE_DIR) / "telegram_log.json").get("items") or [])[-8:][::-1]
+    return {"on": TG.ENABLED, "problems": [{"key": k, "since": v} for k, v in problems.items()], "recent": recent}
+
+
 def _expected_now(vs: dict | None) -> dict | None:
     """The backtest's account value on its last checked day, for the Desk's paper-vs-backtest line (2026-12-10)."""
     exp = (vs or {}).get("expected") or {}
@@ -444,7 +461,7 @@ def paper_summary(account: str = "CRYPTO_DIP_REVERSAL") -> dict:
                                               "WHERE account_id = ? AND status = 'OPEN' ORDER BY entry_time", (account,))]
         trades = [dict(r) for r in con.execute("SELECT symbol, direction, qty, entry_price, exit_price, entry_dt, exit_dt, exit_reason, gross_pnl, total_friction, net_pnl, strategy "
                                                  "FROM trades WHERE account_id = ? ORDER BY exit_dt DESC LIMIT 500", (account,))]
-        snaps = [dict(r) for r in con.execute("SELECT date, MAX(timestamp) AS ts, current_capital FROM portfolio_snapshots WHERE account_id = ? "
+        snaps = [dict(r) for r in con.execute("SELECT date, MAX(timestamp) AS ts, current_capital, open_pnl FROM portfolio_snapshots WHERE account_id = ? "
                                                 "GROUP BY date ORDER BY date", (account,))]
         deposits = _deposits(con, account)
         try:                                                      # the money in / out ledger (2026-12-10), oldest first
@@ -539,7 +556,7 @@ def overview(now: datetime | None = None, summary=None) -> dict:
         tax = TE.estimate(TE.load_rows(), now.date())
     except Exception:                                             # the Desk must never break on it
         traceback.print_exc(); tax = None
-    return {"as_of": now.isoformat(timespec="seconds"), "accounts": accounts, "totals": totals, "recent": recent[:12], "tax": tax}
+    return {"as_of": now.isoformat(timespec="seconds"), "accounts": accounts, "totals": totals, "recent": recent[:12], "tax": tax, "alerts": _safe(alerts)}
 
 
 def run_strategy(market: str, strategy: str, p: dict, progress=lambda i, n: None) -> dict:
@@ -774,13 +791,35 @@ def fail_orphans() -> None:
             save(r)
 
 
+def snapshot_open(summary=None, db=None) -> dict:
+    """Nightly (2026-12-11): each account's open-trade profit, priced as on the account page, onto its newest snapshot, so the account
+    chart can show booked + open. An account with an unpriced position is skipped (a wrong 0 is worse than a gap)."""
+    from core.paths import DB_DIR
+    from engine.database import TradingDB
+    summary, db, out = summary or paper_summary, db or TradingDB(DB_DIR / "paper_trading.db"), {}
+    for aid, _ in PAPER_ACCOUNTS:
+        try:
+            pos = summary(aid).get("positions") or []
+        except Exception as e:
+            out[aid] = f"skipped ({type(e).__name__})"; continue
+        if any(p.get("profit_now") is None for p in pos):
+            out[aid] = "skipped (a position has no price)"; continue
+        v = sum(p["profit_now"] for p in pos)
+        out[aid] = round(v, 2) if db.set_latest_open_pnl(aid, v) else "no snapshot yet"
+    return out
+
+
 def main() -> int:
     from dotenv import load_dotenv
     load_dotenv(BACKEND_ROOT / ".env")
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default=os.environ.get("BACKTEST_HOST", "127.0.0.1"))
     ap.add_argument("--port", type=int, default=int(os.environ.get("BACKTEST_PORT", "8000")))
+    ap.add_argument("--snapshot-open", action="store_true", help="save each account's open-trade profit on its newest snapshot, then exit")
     args = ap.parse_args()
+    if args.snapshot_open:
+        print(snapshot_open())
+        return 0
     fail_orphans()
 
     def _warm_crypto_cache():                   # load_5m_data (12 coins, full history) takes ~20s cold; a backtest's progress stays

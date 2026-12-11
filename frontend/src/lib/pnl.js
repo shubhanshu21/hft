@@ -31,3 +31,11 @@ export function ledgerRows(putIn, moves, startAt) {
   }
   return rows.reverse();
 }
+
+/** Account chart rows [day, money, time] (2026-12-11): booked money + the open trades' profit saved nightly on the snapshot (none saved
+ *  = booked only); today's point = the live value (booked + open now, priced every minute). */
+export function chartRows(equity, today, live, now = new Date().toISOString()) {
+  const rows = equity.map((e) => [e.date, e.current_capital + (e.open_pnl ?? 0), e.ts]);
+  if (live != null && rows.length && rows[rows.length - 1][0] === today) rows[rows.length - 1] = [today, live, now];
+  return rows;
+}
