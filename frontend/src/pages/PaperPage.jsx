@@ -196,7 +196,7 @@ export default function PaperPage({ accountId }) {
           {none(posRows, d.positions, "positions", setP) ?? (
             <div className={TABLE_WRAP}><table className={`${BLOTTER} ${CARDS}`}>
               <thead><tr><th>{noun}</th><th className="n">Qty</th><th className="n">Bought at</th><th className="n">Now</th><th className="n">Move</th>
-                <th className="n">Profit now</th><th className="n">If sold now</th><th className="n">{EQUITY.has(d.account_id) ? "Money in it" : "Margin"}</th><th>Since</th></tr></thead>
+                <th className="n">Profit now</th><th className="n">If sold now</th><th className="n">{EQUITY.has(d.account_id) ? "Money in it" : "Margin"}</th><th>Since</th>{EQUITY.has(d.account_id) && <th>Sells</th>}</tr></thead>
               <tbody>{posPaged.rows.map((p) => (
                 <tr key={p.symbol} className={FLASH_ROW}>
                   <td className="c-name max-sm:col-span-full"><b className="mr-2">{p.symbol}</b>{p.direction === "short" && <span className="ml-1 rounded-[5px] bg-loss-bg px-1.5 py-0.5 text-xs font-bold text-loss">SELL</span>}{chip(p.strategy)}<small>{p.size_text ?? qtyFmt(p.qty)}</small></td>
@@ -208,6 +208,7 @@ export default function PaperPage({ accountId }) {
                   <td className={`n ${p.net_if_sold == null ? "" : tone(p.net_if_sold)}`} data-label="If sold now">{p.net_if_sold == null ? "-" : signed(p.net_if_sold)}</td>
                   <td className="n" data-label={EQUITY.has(d.account_id) ? "Money in it" : "Margin"}>{inr(p.margin_used ?? 0)}</td>
                   <td className="max-sm:col-span-2" data-label="Since">{when(p.entry_time)}</td>
+                  {EQUITY.has(d.account_id) && <td className="max-sm:col-span-2" data-label="Sells" title={p.sell_plan?.why}>{p.sell_plan ? <>{day(p.sell_plan.date)}<small className="block text-muted">{p.sell_plan.why.split(":")[0]}{p.strategy === "momentum_12_1" ? " check" : ""}</small></> : "-"}</td>}
                 </tr>))}</tbody>
             </table><TableFoot f={pf} set={setP} paged={posPaged} /></div>)}
         </>)}

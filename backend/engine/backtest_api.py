@@ -29,7 +29,7 @@ import threading
 import time
 import traceback
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
@@ -439,6 +439,32 @@ def _deposits(con, account: str) -> list:
         return []
 
 
+def _next_session(d: date, holidays) -> date:
+    d += timedelta(days=1)
+    while d.weekday() >= 5 or d in holidays:
+        d += timedelta(days=1)
+    return d
+
+
+def sell_plan(p: dict, today: date, holidays) -> dict | None:
+    """When and why an equity holding will be sold, by its strategy's own rule (2026-12-12, account page)."""
+    strat = p.get("strategy")
+    if strat == "earnings_drift":
+        from engine.earnings_drift import _entry_day
+        from markets.equity.strategies.tf_daily.earnings_drift.strategy import HOLD_DAYS
+        d = _entry_day(p)
+        for _ in range(HOLD_DAYS):
+            d = _next_session(d, holidays)
+        return {"date": str(d), "why": f"earnings drift: sold at the open after {HOLD_DAYS} trading days"}
+    if strat == "momentum_12_1":
+        first = (today.replace(day=28) + timedelta(days=4)).replace(day=1)
+        return {"date": str(_next_session(first - timedelta(days=1), holidays)),
+                "why": "momentum: monthly check -- sold only if it drops out of the top 20"}
+    if strat == "results_gap":
+        return {"date": str(today), "why": "results gap: sold at 15:20 today, or at a 10% fall"}
+    return None
+
+
 def paper_summary(account: str = "CRYPTO_DIP_REVERSAL") -> dict:
     """A paper-trading account, read-only (SQLite opened mode=ro). Open positions are valued at the live Upstox price (else the last close)."""
     import sqlite3
@@ -478,6 +504,14 @@ def paper_summary(account: str = "CRYPTO_DIP_REVERSAL") -> dict:
     value = {"RESULTS_GAP": _value_results_gap, "CRYPTO_CALM": _value_crypto, "CRYPTO_DIP_REVERSAL": _value_crypto, "BINANCE_DEMO": _value_crypto}[account]
     for p in pos:
         value(p, live)
+    if account == "RESULTS_GAP":
+        try:
+            from services.utils.market_holidays import get_trading_holidays
+            hol = get_trading_holidays()
+        except Exception:                                         # the page must not break: weekdays only
+            hol = set()
+        for p in pos:
+            p["sell_plan"] = sell_plan(p, datetime.now(IST).date(), hol)
     if acc:
         acc = dict(acc)
         acc["margin_used"] = round(sum(p["margin_used"] for p in pos), 2)
