@@ -1,3 +1,4 @@
+import Loader from "../components/ui/Loader.jsx";
 import { BLOTTER, CARD, CARDS, ERROR, FLASH_ROW, LINK_BTN, NONE, NOTE_SM, SEG, TABLE_WRAP, led, plPill, segBtn } from "../lib/ui.js";
 import PageHead from "../components/ui/PageHead.jsx";
 import { useEffect, useRef, useState } from "react";
@@ -114,7 +115,7 @@ export default function PaperPage({ accountId }) {
     </div>
   );
   if (error) return <div className="flex flex-col gap-4">{switcher}<div className={`${CARD} ${ERROR}`} role="alert">{error}</div></div>;
-  if (!d) return <div className="flex flex-col gap-4">{switcher}<div className={`${CARD} text-sm text-muted`}>Loading the paper account...</div></div>;
+  if (!d) return <div className="flex flex-col gap-4">{switcher}<Loader text="Loading the account…" /></div>;
   if (!d.available) return <div className={`${CARD} text-sm text-muted`}>There is no paper-trading account yet.</div>;
 
   const tab = d.accounts?.find((a) => a.id === d.account_id) ?? {};

@@ -1,3 +1,4 @@
+import Loader from "./components/ui/Loader.jsx";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { installTilt } from "./lib/tilt.js";
 import Nav, { NAV } from "./components/layout/Sidebar.jsx";
@@ -8,6 +9,7 @@ import CommandPalette from "./components/layout/CommandPalette.jsx";
 const ResultsPage = lazy(() => import("./pages/ResultsPage.jsx"));
 const NewBacktestPage = lazy(() => import("./pages/NewBacktestPage.jsx"));
 const PaperPage = lazy(() => import("./pages/PaperPage.jsx"));
+const BinanceDemoPage = lazy(() => import("./pages/BinanceDemoPage.jsx"));
 import TodayPage from "./pages/TodayPage.jsx";
 import { useHashRoute } from "./hooks/useHashRoute.js";
 
@@ -24,10 +26,10 @@ export default function App() {
       <Nav page={page} />
       <main className="mx-auto w-full max-w-[1680px] min-w-0 flex-1 px-8 pt-5 pb-8 max-md:px-3 max-md:pb-24">
         <nav aria-label="Breadcrumb" className="mb-1.5 flex items-center gap-1.5 text-sm text-gray-500"><a href="#/today" className="text-gray-500 no-underline hover:text-gray-900">HFT Lab</a><span aria-hidden="true">›</span><span aria-current="page" className="font-medium text-gray-800">{here}</span></nav>
-        <Suspense fallback={<p className="py-2 text-sm text-muted">Loading…</p>}>
+        <Suspense fallback={<Loader text="Opening the page…" />}>
           {/* each page rises in on arrival, its first blocks a beat apart */}
           <div className="motion-safe:[&>*]:animate-rise [&>*:nth-child(2)]:[animation-delay:.04s] [&>*:nth-child(3)]:[animation-delay:.08s] [&>*:nth-child(4)]:[animation-delay:.12s]" key={`${page}/${id ?? ""}`}>
-          {page === "today" ? <TodayPage /> : page === "new" ? <NewBacktestPage /> : page === "paper" ? <PaperPage accountId={id} /> :
+          {page === "today" ? <TodayPage /> : page === "new" ? <NewBacktestPage /> : page === "paper" ? <PaperPage accountId={id} /> : page === "binance" ? <BinanceDemoPage /> :
             <ResultsPage runId={id ? decodeURIComponent(id) : undefined} />}
           </div>
         </Suspense>

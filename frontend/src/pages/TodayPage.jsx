@@ -1,3 +1,4 @@
+import Loader from "../components/ui/Loader.jsx";
 import { useEffect, useRef, useState } from "react";
 import { getPaper } from "../api/client.js";
 import { inr, qty, signed, tone, whyText, inrWords } from "../lib/format.js";
@@ -47,7 +48,7 @@ export default function TodayPage() {
   const threeOk = true;                              // the hero chart box always shows (bar chart since 2026-12-11)
 
   if (error && !d) return <div className={`${CARD} ${ERROR}`} role="alert">{error}</div>;
-  if (!d) return <div className={`${CARD} text-sm text-muted`}>Loading your accounts...</div>;
+  if (!d) return <Loader text="Loading your accounts…" />;
   const t = d.totals, gain = t.value - t.start;
   const ok = d.accounts.filter((a) => !a.error);
   const problems = d.accounts.filter((a) => a.error || statusTone(a.engine) === "bad");

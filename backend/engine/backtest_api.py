@@ -680,6 +680,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(HTTPStatus.SERVICE_UNAVAILABLE, {"error": f"paper account unavailable: {type(e).__name__}"})
         if path == "/api/overview":
             return self._send(200, overview())
+        if path == "/api/binance-demo":                                 # Binance demo mirror of the crypto book (2026-12-11)
+            try:
+                from services.broker import binance_broker
+                return self._send(200, binance_broker.status())
+            except Exception as e:
+                return self._send(HTTPStatus.SERVICE_UNAVAILABLE, {"error": f"Binance demo unavailable: {type(e).__name__}"})
         m = re.fullmatch(r"/api/backtests/([0-9a-f]{12})", path)
         if m:
             live = _running if _running and _running["id"] == m.group(1) else None

@@ -1,3 +1,4 @@
+import Loader from "../components/ui/Loader.jsx";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 const CompareChart = lazy(() => import("../components/charts/CompareChart.jsx"));
 import ReplayView from "../components/replay/ReplayView.jsx";
@@ -112,7 +113,7 @@ export default function ResultsPage({ runId }) {
               <Suspense fallback={null}><CompareChart a={loaded.result} b={vsResult} labels={[title(current), title(o)]} /></Suspense></div>}
           </div>); })()}
         {error && <div className={`${CARD} ${ERROR}`} role="alert">{error}</div>}
-        {!loaded && !error && <div className={`${CARD} text-sm text-muted`}>{key ? "Loading..." : "No results yet. Run a backtest to see one here."}</div>}
+        {!loaded && !error && (key ? <Loader text="Loading the result…" /> : <div className={`${CARD} text-sm text-muted`}>No results yet. Run a backtest to see one here.</div>)}
         {loaded && <div className={STACK}><ReplayView key={key} result={loaded.result} title={loaded.title} blurb={loaded.blurb} params={loaded.params} fileName={`trades_${key.replace("sample:", "")}.csv`} /></div>}
       </div>
     </div>

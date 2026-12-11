@@ -1,3 +1,4 @@
+import Loader from "../components/ui/Loader.jsx";
 import { useEffect, useRef, useState } from "react";
 import BacktestForm from "../components/backtest/BacktestForm.jsx";
 import RunStatus from "../components/backtest/RunStatus.jsx";
@@ -6,7 +7,7 @@ import { getRun, listRuns, listStrategies, startRun } from "../api/client.js";
 import { go } from "../hooks/useHashRoute.js";
 import Pane from "../components/ui/Pane.jsx";
 import PageHead from "../components/ui/PageHead.jsx";
-import { CARD, NONE, RUN_TITLE, STACK, runItem } from "../lib/ui.js";
+import { NONE, RUN_TITLE, STACK, runItem } from "../lib/ui.js";
 
 export default function NewBacktestPage() {
   const [strategies, setStrategies] = useState(null);
@@ -47,7 +48,7 @@ export default function NewBacktestPage() {
         <div className={STACK}>
           <RunStatus run={run} error={error} />
           {busy && run.result?.days?.length > 0 && <ReplayView live result={run.result} title={`${run.strategy} on ${run.market}`} blurb="Live: trades, candles and account value appear as the backtest runs." />}
-          {!strategies && !error && <div className={`${CARD} text-sm text-muted`}>Loading strategies...</div>}
+          {!strategies && !error && <Loader text="Loading strategies…" />}
           {strategies && <BacktestForm strategies={strategies} onSubmit={submit} busy={busy} />}
         </div>
       </div>
