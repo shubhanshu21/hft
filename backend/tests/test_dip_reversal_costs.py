@@ -13,7 +13,14 @@ class RealCostsTest(unittest.TestCase):
     def test_dot_and_ada_are_not_traded(self):
         self.assertNotIn("DOT", S.COINS)
         self.assertNotIn("ADA", S.COINS)
-        self.assertEqual(len(S.COINS), 10)
+        self.assertEqual(len(S.COINS), 11)
+
+    def test_bch_is_traded_with_a_cost_above_its_measured_spread(self):
+        """2026-12-11: BCH added -- Delta BCHUSD half-spread 1.05bp measured, charged 1.5bp; contracts of 0.01 BCH."""
+        from engine import crypto_dip_reversal as E
+        self.assertIn("BCH", S.COINS)
+        self.assertGreaterEqual(S.SLIP["BCH"], 0.000105)
+        self.assertEqual(E.CONTRACT_VALUE["BCH"], 0.01)
 
     def test_zec_is_traded_at_its_measured_spread(self):
         """2026-11-20 (user's yes): ZEC added -- Delta half-spread 0.2bp measured, charged 0.5bp (as BTC)."""

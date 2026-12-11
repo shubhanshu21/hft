@@ -19,7 +19,7 @@ import { filterRows, sortRows, totals } from "../lib/tableFilter.js";
 
 const STRATEGY_LABEL = { dip_reversal: "Crypto dip-reversal", results_gap: "Results-day gap-up", momentum_12_1: "12-month momentum", earnings_drift: "Earnings drift (swing)" };
 const ABOUT = {
-  CRYPTO_DIP_REVERSAL: "Buys a sharp dip on 10 coins' perpetual futures, 5 seconds after every 5-minute candle closes -- but skips it when Binance open interest rose during the dip (new sellers piling in). Exits at +15%, -7%, the middle band or after 24 hours.",
+  CRYPTO_DIP_REVERSAL: "Buys a sharp dip on 11 coins' perpetual futures, 5 seconds after every 5-minute candle closes -- but skips it when Binance open interest rose during the dip (new sellers piling in). Exits at +15%, -7%, the middle band or after 24 hours.",
   RESULTS_GAP: "Your one equity account: three strategies share it. Results gap (3x of the whole account, same day): at 09:30 it buys liquid stocks that opened 7%+ above the market after results and kept rising, and sells them at 15:20. Earnings drift (half the account): buys at the open stocks whose results jumped 4%+ vs the market on 2x volume, and sells them at the open 40 trading days later. Momentum (75% of the account, since 23 Nov 2026): on the first trading day of each month, the 20 stocks with the best 12-month return among the 300 most-traded, bought at the open and kept while they stay in the top 20. Swing holdings are cash only.",
 };
 const when = (s) => (s ? new Date(s).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "-");
@@ -162,7 +162,7 @@ export default function PaperPage({ accountId }) {
           <div className="grid grid-cols-3 items-start gap-4 max-[760px]:grid-cols-1">
             <Pane icon="calendar" title="Today" meta="this morning's decisions">
               {d.plan?.length ? <ul className="m-0 pl-[18px] text-sm leading-normal text-fg [&>li+li]:mt-1.5">{d.plan.map((line) => <li key={line}>{line}</li>)}</ul>
-                : <p className={P_NONE}>{crypto ? "Checks all 10 coins after every 5-minute candle; a buy shows up under open positions." : "Nothing decided yet today. This fills after the engine's morning run."}</p>}
+                : <p className={P_NONE}>{crypto ? "Checks all 11 coins after every 5-minute candle; a buy shows up under open positions." : "Nothing decided yet today. This fills after the engine's morning run."}</p>}
             </Pane>
             {byStrategy.length > 1 && (
               <Pane icon="layers" title="By strategy" meta="open now / booked">

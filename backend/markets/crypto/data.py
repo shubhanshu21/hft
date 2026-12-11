@@ -22,7 +22,7 @@ import requests
 
 from core.paths import ARCHIVE_ROOT
 DATA_DIR = ARCHIVE_ROOT / "crypto"
-COINS = ("BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "ADA", "AVAX", "LINK", "DOT", "LTC", "TRX", "ZEC")   # ZEC 2026-11-20
+COINS = ("BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "ADA", "AVAX", "LINK", "DOT", "LTC", "TRX", "ZEC", "BCH")   # ZEC 2026-11-20, BCH 2026-12-11
 
 METRICS_DIR = DATA_DIR / "metrics"
 METRICS_URL = "https://data.binance.vision/data/futures/um/daily/metrics/{c}USDT/{c}USDT-metrics-{d}.zip"

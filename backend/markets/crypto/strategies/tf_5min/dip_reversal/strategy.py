@@ -61,7 +61,9 @@ from core.backtester import metrics
 
 DATA_DIR = ARCHIVE_ROOT / "crypto"
 _VOL_CACHE_FILE = CACHE_DIR / "crypto_vol_scale.json"
-COINS = ("BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "AVAX", "LTC", "TRX", "ZEC")  # 2026-11-20 ZEC added (user's yes): Rs1L 2022-01 ->
+COINS = ("BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "AVAX", "LTC", "TRX", "ZEC", "BCH")  # 2026-12-11 BCH added (user: "do what u want"): walk-forward
+# Rs1L 2022-24 +148 -> +163%/yr, 2025-26 +198 -> +216%/yr, worst fall -62/-29% -> -61/-26%, 2022-26 Rs1.26Cr -> 1.68Cr; Delta BCHUSD
+# half-spread 0.0105% (12-11) vs the 0.015% charged here.  2026-11-20 ZEC added (user's yes): Rs1L 2022-01 ->
 # 2026-11-19 business income Rs14.3L -> Rs28.2L, dev 2022-24 x9.3 -> x12.4, test 2025-26 x3.5 -> x5.4, worst fall -65% -> -68%; still
 # Rs17.3L at 10bp a side. Watch: 65% of ZEC's own profit is 5 trades and its 2026 trades lost -0.25% each (2026 +77% -> +19%); picked by
 # today's Delta volume (mild hindsight). AAVE/UNI tested the same day and rejected (no edge 2025-26). Remove it if its live trades lose.
@@ -94,7 +96,7 @@ MAX_CONCURRENT = 5                                # 2026-10-21 joint sweep: 5 be
 TAKER = 0.0005 * 1.18                              # Delta Exchange India futures market order incl. 18% GST (verified live 2026-10-21 -- same rate as CoinDCX)
 MAKER = 0.0002 * 1.18                              # limit order (the take-profit) incl. GST
 SLIP = {"BTC": 0.00005, "ETH": 0.00005, "SOL": 0.0001, "BNB": 0.00015, "XRP": 0.0001, "DOGE": 0.00015, "AVAX": 0.00045,  # half-spread a side,
-        "LTC": 0.0002, "ZEC": 0.00005, "TRX": 0.00015, "ADA": 0.0010, "DOT": 0.0006}   # Delta India book 2026-11-10; live paper fills (last price) pay it too
+        "LTC": 0.0002, "ZEC": 0.00005, "BCH": 0.00015, "TRX": 0.00015, "ADA": 0.0010, "DOT": 0.0006}   # Delta India book 2026-11-10; live paper fills (last price) pay it too
 BBDELTA_MULT = 0.008
 CLOSEDELTA_MULT = 0.0175
 TAIL_MULT = 0.25
