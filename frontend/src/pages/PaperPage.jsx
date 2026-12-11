@@ -11,7 +11,7 @@ import Pane from "../components/ui/Pane.jsx";
 import { usePaged } from "../hooks/usePaged.js";
 import { useTheme, withAlpha } from "../hooks/useTheme.js";
 import { useCountUp } from "../hooks/useCountUp.js";
-import { inr, longDate, signed, tone, whyText, inrWords } from "../lib/format.js";
+import { inr, longDate, signed, tone, whyText, inrWords, qty } from "../lib/format.js";
 import { ACCOUNT_COLOR, ACCOUNT_SHORT } from "../lib/overview.js";
 import { chartRows, dayChange, dayKey, pnlByDay } from "../lib/pnl.js";
 import { filterRows, sortRows, totals } from "../lib/tableFilter.js";
@@ -194,11 +194,12 @@ export default function PaperPage({ accountId }) {
           <TableFilters f={pf} set={setP} strategies={strategies(d.positions)} noun={noun} words={["In profit", "In loss"]} periodWord="Bought" />
           {none(posRows, d.positions, "positions", setP) ?? (
             <div className={TABLE_WRAP}><table className={`${BLOTTER} ${CARDS}`}>
-              <thead><tr><th>{noun}</th><th className="n">Bought at</th><th className="n">Now</th><th className="n">Move</th>
+              <thead><tr><th>{noun}</th><th className="n">Qty</th><th className="n">Bought at</th><th className="n">Now</th><th className="n">Move</th>
                 <th className="n">Profit now</th><th className="n">If sold now</th><th className="n">{EQUITY.has(d.account_id) ? "Money in it" : "Margin"}</th><th>Since</th></tr></thead>
               <tbody>{posPaged.rows.map((p) => (
                 <tr key={p.symbol} className={FLASH_ROW}>
                   <td className="c-name max-sm:col-span-full"><b className="mr-2">{p.symbol}</b>{p.direction === "short" && <span className="ml-1 rounded-[5px] bg-loss-bg px-1.5 py-0.5 text-xs font-bold text-loss">SELL</span>}{chip(p.strategy)}<small>{p.size_text ?? qtyFmt(p.qty)}</small></td>
+                  <td className="n" data-label="Qty">{qty(p.qty)}</td>
                   <td className="n" data-label="Bought at">{pxFmt(p.entry_price)}</td>
                   <td className="n" data-label="Now" title={p.bid != null && p.ask != null ? `buyers ${pxFmt(p.bid)} / sellers ${pxFmt(p.ask)}` : undefined}><b>{pxFmt(p.price_now)}</b></td>
                   <td className={`n ${p.move_pct == null ? "" : tone(p.move_pct)}`} data-label="Move">{p.move_pct == null ? "-" : `${p.move_pct >= 0 ? "+" : ""}${p.move_pct.toFixed(2)}%`}</td>

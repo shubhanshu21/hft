@@ -150,6 +150,12 @@ class TestNeedsAttention(unittest.TestCase):
         self.assertEqual(A._recent_differ(vs, now), [{"sym": "KALYANKJIL", "day": "2026-11-13", "side": "only_backtest"}])
         self.assertEqual(A._recent_differ(None, now), [])
 
+    def test_open_positions_carry_their_qty(self):
+        # 2026-12-11: the Desk shows how many shares / coins each open position holds
+        o = A.overview(now=NOW, summary=with_positions("RESULTS_GAP", [{"symbol": "GLAND", "qty": 3, "profit_now": -217.0, "move_pct": -2.1}]))
+        acc = next(a for a in o["accounts"] if a["id"] == "RESULTS_GAP")
+        self.assertEqual(acc["open"], [{"symbol": "GLAND", "qty": 3, "profit_now": -217.0, "move_pct": -2.1}])
+
     def test_expected_now_is_the_backtests_last_day(self):
         self.assertEqual(A._expected_now({"expected": {"2026-12-08": 100_000, "2026-12-09": 101_234.567}}), {"day": "2026-12-09", "value": 101_234.57})
         self.assertIsNone(A._expected_now(None))

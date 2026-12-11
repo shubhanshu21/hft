@@ -25,6 +25,7 @@ from datetime import date
 
 import numpy as np
 import pandas as pd
+from markets.equity.strategies.tf_daily.earnings_drift import strategy as ED
 
 NAME = "momentum_12_1"
 N = 20                           # holdings
@@ -67,6 +68,7 @@ def backtest(capital: float, start: str, end: str, p: dict | None = None, n: int
     from markets.equity.strategies.tf_daily.earnings_drift.strategy import delivery_costs
     p = p or load()
     O, C = p["O"], p["C"]
+    calm_t = ED.calm_table(C)
     sc = scores(p, universe)
     idx = C.index
     i0 = max(int(idx.searchsorted(pd.Timestamp(start))), 1)
@@ -92,10 +94,11 @@ def backtest(capital: float, start: str, end: str, p: dict | None = None, n: int
                 px = o[s]
                 if not px > 0:
                     continue
-                q = int(min(value / n, cash) // px)
+                k_ = ED.calm(calm_t, s, C.index[i])
+                q = ED.share_qty(px, value / n * (1.0 if capital >= ED.LIST_ONLY else k_), cash)   # calm-scaled slot; one dear share within 2 slots
                 if q >= 1:
                     cash -= q * px; pos[s] = (q, px, i)
-                    evs.append({"t": "buy", "sym": s, "q": q, "px": round(px, 2), "note": "top 20 by 12-month momentum"})
+                    evs.append({"t": "buy", "sym": s, "q": q, "px": round(px, 2), "calm": round(k_, 3), "note": "top 20 by 12-month momentum"})
         c_ = C.iloc[i]
         value = cash + sum(q * (c_[s] if c_[s] > 0 else e) for s, (q, e, _) in pos.items())
         rep["days"].append(d.strftime("%Y-%m-%d")); rep["equity"].append(round(value)); rep["events"].append(evs)

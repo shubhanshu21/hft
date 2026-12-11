@@ -8,6 +8,7 @@
   1-hour price drop (new sellers, not forced selling; those dips made ~0 in 2022-24 and 2025-26). Rs1L 2022-Nov 2026 after tax
   Rs28.2L / -75% -> Rs40.8L / -71%, 1,529 -> 1,294 trades; better under 4 random coin orders. Data: var/archive/crypto/metrics/ (nightly).
 - commodity `trend_carry` (MCX, account MCX_TREND_CARRY): **REMOVED 2026-11-19 at the user's request** (low profit by nature: Rs2.5L 1x 2022-Nov 2026 Rs4.27L, worst -13%, almost all from 2025's gold/silver run; an 18-version MCX screen on real daily prices + lookback/carry variants found nothing better). Git history has it.
+- equity drift + momentum sizing since 2026-12-11: each buy's slot x calm scale (typical 60-day volatility / the stock's, 0.5-2x) and one dear share within 2 slots; one pot Rs1L 2023-Dec 2026 Rs16.81L -> Rs16.97L, worst fall unchanged (equal shares -15%, rank-weighted -5%).
 - equity `momentum_12_1` in the SAME `RESULTS_GAP` account since 2026-11-22 (`engine/momentum.py`, switch `STRATEGY_RG_MOMENTUM`): 75% of the
   account's money (half until 2026-11-23: one-pot test at Rs71.6k 2023-Nov 2026 Rs11.1L/-26% -> Rs13.2L/-29%; drift keeps its half and buys first,
   free cash caps every buy), top 20 by 12-1 momentum refreshed the first session of each month at the open. Joint backtest

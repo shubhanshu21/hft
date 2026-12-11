@@ -38,6 +38,15 @@ class Replay(unittest.TestCase):
         self.assertEqual({p["strategy"]: p["money"] for p in out["parts"]},
                          {"earnings_drift": "50% of booked money", "momentum_12_1": "75% of booked money"})   # shown on the website
 
+    def test_size_hook_resizes_swing_buys_and_default_is_unchanged(self):
+        mom = res([[buy("M", 100.0)], [], []])
+        base = SC.replay({"momentum_12_1": mom}, 100_000)
+        same = SC.replay({"momentum_12_1": mom}, 100_000, size=lambda n, e, slot, d: slot)
+        self.assertEqual(base["equity"], same["equity"])
+        dbl = SC.replay({"momentum_12_1": mom}, 100_000, size=lambda n, e, slot, d: slot * 2)
+        q = lambda r: [x for x in r["events"][0] if x["t"] == "buy"][0]["q"]
+        self.assertEqual((q(base), q(dbl)), (3750 // 100, 7500 // 100))      # 75% x Rs1L / 20 slots, then double
+
     def test_results_gap_capped_by_pledge_margin(self):
         drift = res([[buy(s, 100.0) for s in "ABCDEFGHIJ"], [], []])
         rg = res([[], [buy("X", 100.0), sell("X", 100.0, entry=100.0)], []])
@@ -63,3 +72,10 @@ class Replay(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestListOnly(unittest.TestCase):
+    def test_list_only_amount_is_the_replays_big(self):
+        # the strategies size at 1x on the listing run; if BIG ever changes, they must change with it
+        from markets.equity.strategies.tf_daily.earnings_drift import strategy as EDS
+        self.assertEqual(EDS.LIST_ONLY, SC.BIG)

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getPaper } from "../api/client.js";
-import { inr, signed, tone, whyText, inrWords } from "../lib/format.js";
+import { inr, qty, signed, tone, whyText, inrWords } from "../lib/format.js";
 import { ACCOUNT_COLOR, ACCOUNT_SHORT, donutSlices, nextRun, pctOf, statusTone, sumByDate } from "../lib/overview.js";
 import { minutesUntil, untilText } from "../lib/palette.js";
 import { useCountUp } from "../hooks/useCountUp.js";
@@ -159,10 +159,11 @@ export default function TodayPage() {
         <Pane fold icon="coins" title="Open positions" meta={`${positions.length} live · prices every minute`} className="col-span-8 max-[1280px]:col-span-12">
           {!positions.length ? <p className={P_NONE}>Nothing open. Each engine buys on its own signal; the schedule shows when each one looks next.</p> : (
             <div className={TABLE_WRAP}><table className={`${BLOTTER} max-sm:[&_td:first-child]:min-w-[7ch] max-sm:[&_td:first-child]:[overflow-wrap:anywhere] max-sm:[&_td:first-child]:whitespace-normal`}>
-              <thead><tr><th>Symbol</th><th>Account</th><th className="n">Move</th><th className="n">Profit now</th></tr></thead>
+              <thead><tr><th>Symbol</th><th className="n">Qty</th><th>Account</th><th className="n">Move</th><th className="n">Profit now</th></tr></thead>
               <tbody>{positions.map((p) => (
                 <tr key={`${p.acct.id}-${p.symbol}-${flash}`} className={FLASH_ROW} onClick={() => { window.location.hash = `#/paper/${p.acct.id}`; }}>
                   <td><b>{p.symbol}</b></td>
+                  <td className="n">{qty(p.qty)}</td>
                   <td><span className={TAG} style={{ "--c": ACCOUNT_COLOR[p.acct.id] }}>{ACCOUNT_SHORT[p.acct.id]}</span></td>
                   <td className={`n ${p.move_pct == null ? "" : tone(p.move_pct)}`}>{p.move_pct == null ? "-" : `${p.move_pct >= 0 ? "+" : ""}${p.move_pct.toFixed(2)}%`}</td>
                   <td className={`n ${p.profit_now == null ? "" : tone(p.profit_now)}`}><b>{p.profit_now == null ? "no price" : signed(p.profit_now)}</b></td>
@@ -174,7 +175,7 @@ export default function TodayPage() {
           {!d.recent.length ? <p className={P_NONE}>No closed trades yet.</p> : (
             <ul className={`${LIST} [&>li]:grid-cols-[auto_minmax(0,1fr)_auto] [&>li]:gap-2.5 [&>li]:py-[9px]`}>{d.recent.slice(0, 8).map((r, i) => (
               <li key={i}><span className={TAG} style={{ "--c": ACCOUNT_COLOR[r.account] }}>{ACCOUNT_SHORT[r.account]}</span>
-                <span className="min-w-0 text-sm font-semibold">{r.symbol}<small className={`${SUB} truncate`} title={whyText(r.exit_reason)}>{when(r.exit_dt)} · {whyText(r.exit_reason)}</small></span>
+                <span className="min-w-0 text-sm font-semibold">{r.symbol} <span className="font-normal text-muted">· {qty(r.qty)} sold</span><small className={`${SUB} truncate`} title={whyText(r.exit_reason)}>{when(r.exit_dt)} · {whyText(r.exit_reason)}</small></span>
                 <b className={tone(r.net_pnl ?? 0)}>{signed(r.net_pnl ?? 0)}</b></li>))}
             </ul>)}
         </Pane>

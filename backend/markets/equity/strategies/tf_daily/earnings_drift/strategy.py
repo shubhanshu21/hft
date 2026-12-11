@@ -52,6 +52,29 @@ ONE_SHARE_SLOTS = 2               # 2026-11-16: a share dearer than its slot is 
                                   # a valid signal cost money: Rs1L Oct 2022-Nov 2026 Rs2.03L (-16%) -> Rs2.13L (-14%); only ~3 times in 4 years
 
 
+CALM_DAYS, CALM_LO, CALM_HI = 60, 0.5, 2.0   # "calm stocks get more" sizing (2026-12-11, user: "do what u want" after the sizing study)
+LIST_ONLY = 1e10   # = engine.shared_cash_backtest.BIG: a run that only LISTS trades for the one-pot replay records each buy's calm scale but
+                   # sizes at 1x -- otherwise 2x buys run even Rs1e10 dry and later signals drop out (seen 2026-12-11: 139 -> 131 drift buys)
+
+
+def calm_table(C: pd.DataFrame) -> pd.DataFrame:
+    """Per day and stock: the market's typical 60-day volatility / the stock's own, kept within 0.5-2x. Multiplies a swing buy's slot:
+    a calm stock gets more money, a wild one less, so each holding risks about the same. Study (one pot, Rs1L 2023-Dec 2026): Rs16.82L
+    -> Rs17.18L, worst fall unchanged; 9/9 window / limit variants better (+1.9..+5.9%), 3 of 4 years each."""
+    vol = C.pct_change(fill_method=None).rolling(CALM_DAYS, min_periods=42).std()
+    typical = vol.median(axis=1).where(lambda m: m > 0)              # no typical volatility (flat prices) -> unknown -> 1x
+    return vol.rdiv(typical, axis=0).clip(CALM_LO, CALM_HI)
+
+
+def calm(table: pd.DataFrame, sym: str, day) -> float:
+    """The scale for buying `sym` at `day`'s open: the last row BEFORE that day (no look-ahead); 1.0 when unknown."""
+    if table is None or sym not in table.columns:
+        return 1.0
+    rows = table.loc[table.index < pd.Timestamp(day)]
+    v = rows[sym].iloc[-1] if len(rows) else float("nan")
+    return float(v) if v == v and v > 0 else 1.0
+
+
 def share_qty(price: float, slot: float, free: float) -> int:
     """Whole shares for one slot; one share when a single share is dearer than the slot but within ONE_SHARE_SLOTS slots and the cash."""
     q = int(min(slot, free) // price)
@@ -227,6 +250,7 @@ def backtest(start="2022-10-03", end=None, capital=100_000.0, ind: dict | None =
     ind = ind or indicators(load())
     sig = signals(ind)
     O, C = ind["O"], ind["C"]
+    calm_t = calm_table(C)
     idx = C.index; col = {s: j for j, s in enumerate(C.columns)}
     days = idx[(idx >= pd.Timestamp(start)) & (idx <= pd.Timestamp(end or idx[-1]))]
     cash, pos, trades, curve = capital, {}, [], []
@@ -254,12 +278,13 @@ def backtest(start="2022-10-03", end=None, capital=100_000.0, ind: dict | None =
                 if not e > 0:
                     continue
                 equity = cash + sum(p["q"] * p["last"] for p in pos.values())
-                q = share_qty(e, equity / K, cash)
+                k_ = calm(calm_t, s, idx[i])
+                q = share_qty(e, equity / K * (1.0 if capital >= LIST_ONLY else k_), cash)
                 if q < 1:
                     continue
                 cash -= q * e; pos[s] = dict(q=q, e=e, i0=i, d0=d, last=e, k=len(rep["days"])); traded.add(s)
                 r = sig[(sig.sym == s) & (sig.signal_day == idx[i - 1])].iloc[0]
-                evs.append({"t": "buy", "side": "long", "sym": s, "q": q, "px": round(e, 2), "entry": round(e, 2),
+                evs.append({"t": "buy", "side": "long", "sym": s, "q": q, "px": round(e, 2), "entry": round(e, 2), "calm": round(k_, 3),
                             "note": f"results {r.meeting:%d %b}: {r.reaction:+.1%} vs market on {r.surge:.1f}x volume"})
         for s, e in (extra or {}).get(d, []):                          # results-gap stocks kept at 15:20 (KEEP_RESULTS_GAP), after the open's buys
             if len(pos) >= K or s in pos or s not in col or not e > 0:

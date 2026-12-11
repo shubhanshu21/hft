@@ -122,6 +122,7 @@ class TestEngine(Base):
         pos = self.db.get_open_positions(E.ACCOUNT)
         self.assertEqual([(p["symbol"], p["strategy"], p["entry_price"]) for p in pos], [("GOOD", S.NAME, 200.0)])
         self.assertEqual(pos[0]["qty"], int(100_000 * E.ACCOUNT_SHARE / S.K // 200.0))   # 1/10 of drift's half of the account (2026-11-22)
+        self.assertIn("GOOD", json.loads((self.tmp / "ed_state.json").read_text())["calm"])   # 08:50 saved its calm scale (2026-12-11)
         E.fill(self.db, Broker({"GOOD": 200.0}), self.at(9, 40), self.lookup, [])  # a retry slot does not buy it twice
         self.assertEqual(len(self.db.get_open_positions(E.ACCOUNT)), 1)
 
@@ -340,3 +341,23 @@ class TestResultsEventsFromBse(unittest.TestCase):
             pd.DataFrame({"bm_symbol": ["OLD"], "bm_date": ["01-Dec-2026"], "bm_purpose": ["Financial Results"]}).to_csv(ev, index=False, compression="gzip")
             with mock.patch.object(S, "EVENTS_FILE", ev), mock.patch.object(RG, "CALENDAR", Path(d) / "none.csv"):
                 self.assertEqual(list(S.results_events()["sym"]), ["OLD"])
+
+
+class TestCalmSizing(unittest.TestCase):
+    """2026-12-11: a swing buy's slot x (market's typical 60-day volatility / the stock's), within 0.5-2x, from data BEFORE the buy day."""
+    def test_calm_gets_more_wild_gets_less_no_look_ahead(self):
+        import numpy as np
+        days = pd.bdate_range("2026-01-01", periods=120)
+        rng = np.random.default_rng(0)
+        step = lambda sd: 100 * np.cumprod(1 + rng.normal(0, sd, len(days)))
+        C = pd.DataFrame({"CALM": step(0.002), "MID": step(0.01), "MID2": step(0.01), "WILD": step(0.04)}, index=days)
+        t = S.calm_table(C)
+        day = days[100]
+        k = {s: S.calm(t, s, day) for s in C}
+        self.assertEqual(k["CALM"], 2.0)                                # capped at 2x
+        self.assertEqual(k["WILD"], 0.5)                                # floored at 0.5x
+        self.assertTrue(0.5 < k["MID"] < 2.0)
+        C2 = C.copy(); C2.loc[day:, "MID"] *= 3                          # a jump ON the buy day must not change its scale
+        self.assertEqual(S.calm(S.calm_table(C2), "MID", day), k["MID"])
+        self.assertEqual(S.calm(t, "NEW", day), 1.0)                     # unknown stock / too little history -> 1x
+        self.assertEqual(S.calm(S.calm_table(pd.DataFrame(100.0, index=days, columns=["A", "B"])), "A", day), 1.0)   # flat prices

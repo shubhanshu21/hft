@@ -45,7 +45,7 @@ class Base(unittest.TestCase):
 
     def plan(self, today, order, last=None):
         last = last or (today - timedelta(days=1))
-        with mock.patch.object(MO, "_latest_scores", return_value=(pd.Timestamp(last), scores_row(order))):
+        with mock.patch.object(MO, "_latest_scores", return_value=(pd.Timestamp(last), scores_row(order), pd.DataFrame())):
             return MO.plan(self.db, today, set())
 
     def hold(self, sym, qty, px, strategy="momentum_12_1"):
@@ -110,6 +110,18 @@ class TestFill(Base):
         self.assertEqual(held, {"A": int(slot // 100), "B": int(slot // 250), "C": int(slot // 3000), "D": int(slot // 50)})
         self.assertTrue(any(ln.startswith("BOUGHT ") for ln in lines))
 
+    def test_saved_calm_scale_sizes_the_buy_and_one_dear_share_within_two_slots(self):
+        # 2026-12-11: 08:50 saves each buy's calm scale; 09:30 multiplies the slot by it; a share dearer than the slot but within 2 is bought once
+        self.plan(date(2026, 12, 1), ["A", "B", "C", "D"])
+        st = json.loads((self.tmp / "mom.json").read_text())
+        st["calm"] = {"A": 0.5, "B": 2.0}
+        (self.tmp / "mom.json").write_text(json.dumps(st))
+        self.fill({"A": 100.0, "B": 100.0, "C": 20_000.0, "D": 40_000.0})
+        held = {p["symbol"]: int(p["qty"]) for p in MO._mine(self.db)}
+        slot = 100_000 * MO.SHARE / 4                                       # Rs18,750 at 75% / 4 test stocks
+        self.assertEqual((held["A"], held["B"]), (int(slot * 0.5 // 100), int(slot * 2.0 // 100)))
+        self.assertEqual(held.get("C"), 1)                                  # Rs20,000 > slot, within 2 slots
+        self.assertNotIn("D", held)                                         # Rs40,000 > 2 slots (Rs37,500): skipped
     def test_a_buy_never_spends_more_than_the_free_cash(self):
         self.hold("ED1", 900, 100.0, strategy="earnings_drift")             # Rs90k already in drift stocks
         self.plan(date(2026, 12, 1), ["A", "B", "C", "D"])

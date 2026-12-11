@@ -543,7 +543,7 @@ def overview(now: datetime | None = None, summary=None) -> dict:
         accounts.append({"id": aid, "label": label, "strategy": ACCOUNT_STRATEGIES.get(aid, ""), "start": float(acc.get("initial_capital") or 0),
                          "booked": booked, "open_pnl": open_pnl, "value": round(booked + open_pnl, 2), "today_pnl": round(sold_today + open_today, 2),
                          "open_count": len(pos), "unpriced": sum(1 for p in pos if p.get("profit_now") is None),
-                         "open": [{"symbol": p["symbol"], "profit_now": p.get("profit_now"), "move_pct": p.get("move_pct")} for p in pos],
+                         "open": [{"symbol": p["symbol"], "qty": p.get("qty"), "profit_now": p.get("profit_now"), "move_pct": p.get("move_pct")} for p in pos],
                          "engine": s.get("engine") or {}, "market_open": tab.get("market_open"), "market_text": tab.get("market_text"),
                          "differ": _recent_differ(s.get("vs_backtest"), now), "expected": _expected_now(s.get("vs_backtest"))})
         recent += [t | {"account": aid, "account_label": label} for t in (s.get("trades") or [])[:12]]

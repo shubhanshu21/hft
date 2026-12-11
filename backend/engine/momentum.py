@@ -43,15 +43,16 @@ def sleeve_value(db) -> float:
 
 
 def _latest_scores():
-    """(last completed day, its 12-1 momentum scores) from the nightly all-NSE daily archive."""
-    sc = M.scores(M.load())
-    return sc.index[-1], sc.iloc[-1]
+    """(last completed day, its 12-1 momentum scores, the close panel) from the nightly all-NSE daily archive."""
+    p = M.load()
+    sc = M.scores(p)
+    return sc.index[-1], sc.iloc[-1], p["C"]
 
 
 def plan(db, today: date, holidays: set[date]) -> list[str]:
     """08:50: what to sell and buy at today's open. Returns the message lines."""
     st = read_json(STATE) or {}
-    last, row = _latest_scores()
+    last, row, closes = _latest_scores()
     want = today - timedelta(days=1)
     while want.weekday() >= 5 or want in holidays:
         want -= timedelta(days=1)
@@ -78,7 +79,9 @@ def plan(db, today: date, holidays: set[date]) -> list[str]:
         lines.append(f"SELL {db.get_position(pid)['symbol']} at the open -- left the top {M.N} (monthly check)")
     if buy:
         lines.append(f"BUY at the open (momentum, 1/{M.N} of {SHARE:.0%} of the account each): {', '.join(buy)}")
-    write_json(STATE, {"day": str(today), "month": month, "targets": targets, "sell": sell, "buy": buy, "due": due, "fresh": True,
+    calm_t = ED.S.calm_table(closes) if buy else None                # each buy's calm scale (2026-12-11), prices are loaded here
+    calm = {s: round(ED.S.calm(calm_t, s, today), 3) for s in buy} if buy else {}
+    write_json(STATE, {"day": str(today), "month": month, "targets": targets, "sell": sell, "buy": buy, "calm": calm, "due": due, "fresh": True,
                        "last_day": str(last.date())})
     return lines
 
@@ -116,11 +119,11 @@ def fill(db, broker, now: datetime, lookup, lines: list) -> None:
         if s not in px:
             continue
         free = float(db.get_account(ACCOUNT)["current_capital"]) - ED.account_locked(db)
-        slot = sleeve_value(db) / M.N
-        qty = int(min(slot, free) // px[s])
+        slot = sleeve_value(db) / M.N * float((st.get("calm") or {}).get(s, 1.0))
+        qty = ED.S.share_qty(px[s], slot, free)                     # one dear share within 2 slots, as earnings drift (2026-12-11)
         buys.remove(s)
         if qty < 1:
-            lines.append(f"Momentum: {s} skipped -- " + (f"one share (Rs{px[s]:,.0f}) costs more than its slot (Rs{slot:,.0f})" if free >= px[s]
+            lines.append(f"Momentum: {s} skipped -- " + (f"one share (Rs{px[s]:,.0f}) costs more than 2 of its slots (Rs{slot:,.0f} each)" if free >= px[s]
                                                          else f"not enough free cash (Rs{free:,.0f})"))
             continue
         db.open_position(f"POS_MO_{now:%Y%m%d}_{s}", s, "long", qty, px[s], 0.0, 0.0, px[s], account_id=ACCOUNT, instrument_key=keys[s],

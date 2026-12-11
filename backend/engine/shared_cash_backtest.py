@@ -32,7 +32,8 @@ def _close(bars: dict, sym: str, j: int | None, fallback: float) -> float:
     return fallback
 
 
-def replay(results: dict[str, dict], capital: float, leverage: float = 3.0, slip_bp: float = 5.0) -> dict:
+def replay(results: dict[str, dict], capital: float, leverage: float = 3.0, slip_bp: float = 5.0, size=None) -> dict:
+    """size (2026-12-11, sizing research): optional size(strategy, buy_event, slot, day) -> rupees for a swing buy; None = the live rule."""
     from engine import earnings_drift as EDE, momentum as MOE
     from engine import results_gap as RGE
     from markets.equity.strategies.tf_daily.earnings_drift import strategy as ED
@@ -79,7 +80,9 @@ def replay(results: dict[str, dict], capital: float, leverage: float = 3.0, slip
             if (n, e["sym"]) in hold:
                 return
             px = float(e["px"]); free = booked - locked()
-            q = ED.share_qty(px, slot, free) if n == "earnings_drift" else int(min(slot, free) // px)
+            if size:
+                slot = size(n, e, slot, d)
+            q = ED.share_qty(px, slot * float(e.get("calm") or 1.0), free)   # calm-scaled slot, one dear share within 2 slots (2026-12-11)
             if q < 1:
                 split[n]["skipped"] += 1; return
             hold[(n, e["sym"])] = {"q": q, "e": px, "start": c}

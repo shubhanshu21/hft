@@ -103,7 +103,9 @@ def plan(db, today: date, holidays: set[date]) -> list[str]:
     for pid in sell:
         lines.append(f"SELL {db.get_position(pid)['symbol']} at the open -- held {S.HOLD_DAYS} trading days, as planned")
     breadth = round(float(ind["breadth"].iloc[-1]), 1) if len(ind["breadth"]) else None
-    write_json(STATE, {"day": str(today), "sell": sell, "buy": buy, "breadth": breadth, "fresh": not (last is None or last < want),
+    calm_t = S.calm_table(ind["C"]) if buy else None                 # each buy's calm scale, worked out here where the prices are loaded
+    calm = {s: round(S.calm(calm_t, s, today), 3) for s in buy} if buy else {}
+    write_json(STATE, {"day": str(today), "sell": sell, "buy": buy, "calm": calm, "breadth": breadth, "fresh": not (last is None or last < want),
                        "last_day": str(last), "candidates": cands[:20] if last is not None and last >= want else []})   # evidence if paper and backtest disagree
     return lines
 
@@ -149,7 +151,7 @@ def fill(db, broker, now: datetime, lookup, lines: list) -> None:
             buys.remove(s); continue
         if s not in px:
             continue
-        free, slot = float(db.get_account(ACCOUNT)["current_capital"]) - account_locked(db), sleeve_value(db) / S.K
+        free, slot = float(db.get_account(ACCOUNT)["current_capital"]) - account_locked(db), sleeve_value(db) / S.K * float((st.get("calm") or {}).get(s, 1.0))
         qty = S.share_qty(px[s], slot, free)
         buys.remove(s)
         if qty < 1:
