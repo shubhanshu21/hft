@@ -2,6 +2,8 @@
 multiple strategy at a time to backtest" -> "One account, together"). Strategy backtests are faked here; no archive is read."""
 import unittest
 
+from engine import earnings_drift as EDE
+
 from engine import shared_cash_backtest as C_SC
 from unittest import mock
 
@@ -35,7 +37,7 @@ class TestValidate(unittest.TestCase):
         parts = {x["strategy"]: x["params"] for x in spec["params"]["parts"]}
         self.assertEqual(parts["results_gap"]["capital"], 100000.0)           # 3x of the whole account, like live
         self.assertEqual(parts["results_gap"]["leverage"], 3.0)
-        self.assertEqual(parts["earnings_drift"]["capital"], 50000.0)         # half, with momentum ticked (engine.earnings_drift)
+        self.assertEqual(parts["earnings_drift"]["capital"], 100000.0 * EDE.ACCOUNT_SHARE)         # half, with momentum ticked (engine.earnings_drift)
         self.assertEqual(parts["momentum_12_1"]["capital"], 75000.0)          # 75% (engine.momentum.SHARE)
         self.assertEqual(spec["params"]["capital"], 100000.0)
 

@@ -73,6 +73,14 @@ class TestBacktest(unittest.TestCase):
         self.assertAlmostEqual(sale[0]["px"], round(p["C"].at[gone, "S5"], 2))
         self.assertTrue(all(v == v for v in r["equity"]))         # no NaN in the account value
 
+    def test_traded_stocks_have_price_candles(self):
+        # 2026-12-12: CUPID (bought only by momentum) showed a blank chart -- momentum sent no candles
+        p = panel(n_stocks=6)
+        r = M.backtest(100_000, str(DAYS[260].date()), str(DAYS[-1].date()), p=p, n=3, universe=6)
+        self.assertEqual(sorted(r["bars"]), ["S3", "S4", "S5"])
+        self.assertEqual(len(r["bars"]["S5"]), len(r["days"]))
+        self.assertEqual(r["bars"]["S5"][-1][3], round(p["C"]["S5"].iloc[-1], 2))
+
     def test_web_backtest_shape(self):
         from unittest import mock
         p = panel(n_stocks=6)

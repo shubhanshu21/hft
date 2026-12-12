@@ -105,6 +105,10 @@ def backtest(capital: float, start: str, end: str, p: dict | None = None, n: int
         rep["pos"].append([{"sym": s, "q": q, "e": round(e, 2), "px": round(float(c_[s]) if c_[s] > 0 else e, 2), "start": i_in - i0}
                            for s, (q, e, i_in) in pos.items()])
     rep["closed"], rep["open"] = closed, len(pos)
+    # 2026-12-12: price candles of every traded stock for the website's chart (as earnings drift); before, momentum-only stocks were blank
+    sel, traded = idx[i0:i1], sorted({e["sym"] for evs in rep["events"] for e in evs})
+    rep["bars"] = {s: [None if not (c == c) else [round(float(x), 2) if x == x else None for x in (o, h, l, c)]
+                       for o, h, l, c in zip(O.loc[sel, s], p["H"].loc[sel, s], p["L"].loc[sel, s], C.loc[sel, s])] for s in traded}
     return rep
 
 
