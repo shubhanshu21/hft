@@ -749,6 +749,9 @@ class UpstoxBroker(BaseBroker):
                             "today_low": o.low if o else None,
                             # money traded since the open (results_gap's thin-stock rule at 09:30, 2026-10-29); None when Upstox omits it
                             "value_traded": (q.volume * q.average_price) if getattr(q, "volume", None) and getattr(q, "average_price", None) else None,
+                            # upper price band: at it with no sellers = locked, cannot be bought (results_gap, 2026-12-12)
+                            "upper_circuit": getattr(q, "upper_circuit_limit", None),
+                            "lower_circuit": getattr(q, "lower_circuit_limit", None),   # at it = no buyers, cannot be sold
                         }
                     break
                 except ApiException as exc:

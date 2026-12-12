@@ -82,7 +82,7 @@ def backtest(capital: float, start: str, end: str, p: dict | None = None, n: int
             o = O.iloc[i]
             for s in [s for s in pos if s not in want]:
                 q, e, i_in = pos.pop(s)
-                px = o[s] if o[s] > 0 else C.iloc[i - 1][s]
+                px = o[s] if o[s] > 0 else C[s].iloc[:i].dropna().iloc[-1]   # stopped trading (merged / delisted): its last close
                 c = delivery_costs(e, px, q, slip_bp)
                 net = q * (px - e) - c["total"]
                 cash += q * px - c["total"]

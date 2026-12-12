@@ -38,6 +38,8 @@ def replay(results: dict[str, dict], capital: float, leverage: float = 3.0, slip
     from engine import results_gap as RGE
     from markets.equity.strategies.tf_daily.earnings_drift import strategy as ED
     from markets.equity.strategies.tf_intraday.results_gap import strategy as RG
+    from markets.equity import dividends as DV
+    divs = DV.table()                                          # shortcut: paid at the sale, not on the ex-date; open holdings get none
     names = [n for n in STRAT_ORDER if n in results]
     drift_share = EDE.ACCOUNT_SHARE if "momentum_12_1" in names else 1.0
     cal = sorted({str(d)[:10] for r in results.values() for d in r.get("days") or []})
@@ -72,8 +74,11 @@ def replay(results: dict[str, dict], capital: float, leverage: float = 3.0, slip
                 h = hold.get((n, e.get("sym")))
                 if e.get("t") == "sell" and h:
                     x = float(e["px"]); k = ED.delivery_costs(h["e"], x, h["q"], slip_bp)
-                    book(n, e["sym"], h["q"], h["e"], x, h["q"] * (x - h["e"]) - k["total"], k["total"] - k["slippage"], k["slippage"],
+                    div = h["q"] * DV.paid(e["sym"], cal[h["start"]], d, divs)      # dividends of ex-dates held over (2026-12-12)
+                    book(n, e["sym"], h["q"], h["e"], x, h["q"] * (x - h["e"]) - k["total"] + div, k["total"] - k["slippage"], k["slippage"],
                          e.get("days", 0), e.get("why", ""), out)
+                    if div:
+                        out[-1]["div"] = round(div, 2)
                     hold.pop((n, e["sym"]))
 
         def swing_buy(n, e, slot):
@@ -104,6 +109,8 @@ def replay(results: dict[str, dict], capital: float, leverage: float = 3.0, slip
             for e in sells:
                 ent, x = float(e["entry"]), float(e["px"])
                 q = int(min(booked / n_buys * leverage, margin / n_buys * 5.0) // ent)
+                if e.get("turn20"):                               # at most RG.MAX_PART of the stock's normal day (2026-12-12)
+                    q = min(q, int(RG.MAX_PART * float(e["turn20"]) // ent))
                 if q < 1:
                     split["results_gap"]["skipped"] += 1; continue
                 k = RG.costs(ent, x, q)

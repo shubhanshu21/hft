@@ -4,6 +4,7 @@ Every sale in the result becomes taxable income of its kind:
   results gap (intraday)        -> speculative business, net profit (all costs incl. STT are deductible)
   earnings drift / momentum     -> capital gains (default): net profit + the STT paid (STT is not deductible), short / long term by the
                                    12-month holding; or, with swing="business" (CBDT Circular 6/2016), non-speculative business, net profit
+  dividends on swing holdings    -> income from other sources (slab rate), booked on the sale day
   crypto futures                -> tax="business" speculative business (base case), "nonspec" (optimistic), "strict" s.115BBH 30% of each
                                    winning trade's price gain (no fees, no funding, losses ignored), or "none"
 The account curve is then rebuilt after the tax leaves it (advance tax on its due dates, the rest on 31 March), metrics follow it, and
@@ -33,6 +34,8 @@ def incomes(result: dict, market: str, strategies: list[str], tax: str = "busine
             if e.get("t") != "sell" or e.get("pnl") is None:
                 continue
             day, pnl = _day(d), float(e["pnl"])
+            if e.get("div"):                              # dividends: other sources at slab rate, not part of the gain
+                out.append(T.Income(day, "div", float(e["div"]))); pnl -= float(e["div"])
             if market == "crypto":
                 kind = CRYPTO_KIND[tax]
                 amount = float(e["q"]) * (float(e["px"]) - float(e["entry"])) if kind == "vda" else pnl

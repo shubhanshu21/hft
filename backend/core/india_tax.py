@@ -13,6 +13,7 @@ Kinds of income (`Income.kind`):
             STT is NOT a cost here -- the caller adds it back. Loss: against ST or LT gains, carried 8 years.
   "lt"      long-term (> 12 months, s.112A / s.198): 10% above Rs1L before 23 Jul 2024, 12.5% above Rs1.25L after (Rs1.25L for all of
             FY 2024). Loss: only against LT gains, carried 8 years.
+  "div"     dividends (income from other sources, 2026-12-12): slab rate, no deduction, no loss against it here.
   "vda"     crypto under the strict s.115BBH reading: 30% of each winning trade's price gain, nothing deductible, losses ignored.
 Cess 4% on tax + surcharge; surcharge 10% / 15% / 25% above Rs50L / 1Cr / 2Cr of total income (FY 2022 new regime also 37% above 5Cr),
 at most 15% on the capital-gains tax, with marginal relief. s.87A rebate: FY 2022 income <= 5L (Rs12.5k), FY 2023-24 <= 7L (Rs25k),
@@ -78,7 +79,7 @@ def lt_exempt(fy: int) -> float:
 @dataclass
 class Income:
     day: date
-    kind: str            # spec | nonspec | st | lt | vda
+    kind: str            # spec | nonspec | st | lt | vda | div
     amount: float
 
 
@@ -159,6 +160,7 @@ def year_tax(fy: int, items: list[Income], carry: Carry, other_income: float = 0
     spec = sum(i.amount for i in items if i.kind == "spec")
     nonspec = sum(i.amount for i in items if i.kind == "nonspec")
     vda = sum(max(0.0, i.amount) for i in items if i.kind == "vda")
+    div = sum(max(0.0, i.amount) for i in items if i.kind == "div")
     st: dict = {}; lt: dict = {}
     for i in items:
         if i.kind == "st":
@@ -188,13 +190,13 @@ def year_tax(fy: int, items: list[Income], carry: Carry, other_income: float = 0
     c.add("st", fy, st_loss); c.add("lt", fy, lt_loss)
     lt_gross = sum(lt.values()); st_gross = sum(st.values())
     _take(lt, lt_exempt(fy))                                      # s.112A allowance (Rs1.25L for all of FY 2024)
-    normal = max(other_income, 0.0) + spec + nonspec
+    normal = max(other_income, 0.0) + spec + nonspec + div
     short = max(0.0, _law(fy, SLABS)[0][0] - normal)              # unused basic exemption -> ST then LT gains (resident)
     short -= _take(st, short); _take(lt, short)
     out = _tax(normal, st, lt, vda, lt_gross, fy)
     other = _tax(max(other_income, 0.0), {}, {}, 0.0, 0.0, fy)["tax"] if other_income > 0 else 0.0
     out |= {"fy": fy_name(fy), "speculative": spec, "business": nonspec, "short_term": st_gross, "long_term": lt_gross,
-            "crypto_vda": vda, "other_income": other_income, "trading_tax": out["tax"] - other, "carried_losses": c.total()}
+            "crypto_vda": vda, "dividends": div, "other_income": other_income, "trading_tax": out["tax"] - other, "carried_losses": c.total()}
     return out, c
 
 

@@ -36,6 +36,8 @@ PATHS = ARCHIVE_ROOT / "nse" / "results_gap_paths.pkl"   # {(sym, day): [(hh:mm,
 CALENDAR = ARCHIVE_ROOT / "nse" / "results_calendar.csv"
 UNIVERSE_DIR = ARCHIVE_ROOT / "equity"
 BHAV_DIR = ARCHIVE_ROOT / "nse" / "bhav_eq"     # NSE's daily full bhavcopy, EQ series only (symbol, close, turnover), one file per day
+MAX_PART = 0.01               # 2026-12-12 (user: "everything realistic"): one buy is at most 1% of the stock's 20-day median daily turnover,
+                              # so a big account never models a fill the market could not take (no cap before: Rs2 cr orders in Rs10 cr stocks)
 LIQUID_MIN = 10e7              # Rs10 crore median daily turnover ...
 LIQUID_DAYS = 20               # ... over the 20 trading days before the day (point in time: no hindsight)
 YEAR_DAYS, YEAR_MIN_HISTORY = 250, 120     # established(): the same Rs10 cr, as the median over the 250 trading days before (>= 120 days held)
@@ -92,15 +94,31 @@ def liquid_list(asof: date, root=None) -> list[str]:
     """EQ stocks whose median daily turnover over the LIQUID_DAYS trading days before `asof` is >= LIQUID_MIN (a day a stock did not
     trade counts as zero) and whose last close is >= MIN_PRICE. Empty when fewer than LIQUID_DAYS days of files are held."""
     root = root or BHAV_DIR
+    med, last = _turnover20(asof, root)
+    return sorted(s for s in med.index[med >= LIQUID_MIN] if last.get(s, 0) >= MIN_PRICE)
+
+
+def _turnover20(asof: date, root=None):
+    """(median daily turnover over the LIQUID_DAYS files before `asof`, last close) per symbol; empty when too few files."""
+    root = root or BHAV_DIR
     files = sorted(p for p in root.glob("*.csv.gz") if p.name[:10] < asof.isoformat())[-LIQUID_DAYS:]
     if len(files) < LIQUID_DAYS:
-        return []
-    frames = [pd.read_csv(p).assign(day=p.name[:10]) for p in files]
-    x = pd.concat(frames)
+        return pd.Series(dtype=float), pd.Series(dtype=float)
+    x = pd.concat([pd.read_csv(p).assign(day=p.name[:10]) for p in files])
     turn = x.pivot_table(index="SYMBOL", columns="day", values="TURNOVER", aggfunc="sum").fillna(0.0)
-    last = x.sort_values("day").groupby("SYMBOL")["CLOSE"].last()
-    ok = turn.median(axis=1) >= LIQUID_MIN
-    return sorted(s for s in turn.index[ok] if last.get(s, 0) >= MIN_PRICE)
+    return turn.median(axis=1), x.sort_values("day").groupby("SYMBOL")["CLOSE"].last()
+
+
+def locked_up(o930: float, h930: float, l930: float, path) -> bool:
+    """2026-12-12: frozen at the upper circuit at 09:30 -- one price all candle and no move for the next 30 minutes -- so no seller to buy
+    from (GVT&D 26 May 2025 sat at 2073.6 all day). The live engine checks the quote's upper circuit instead."""
+    first = [v for _, v in (path or [])[:6]]
+    return h930 == l930 == o930 and len(first) == 6 and all(v == o930 for v in first)
+
+
+def turnover20(asof: date, root=None) -> dict:
+    """Median daily turnover (Rs) of every stock over the 20 trading days before `asof` -- the live engine's MAX_PART cap."""
+    return _turnover20(asof, root)[0].to_dict()
 
 
 def runup20(sym: str, asof: date, root=None) -> float | None:
@@ -376,7 +394,12 @@ def backtest(capital: float = 100_000, start: str = "2022-09-01", end: str = "21
             per = cap * leverage / len(g)
             pnl = 0.0
             for _, r in g.iterrows():
+                if "h930" in r and locked_up(float(r["o930"]), float(r["h930"]), float(r["l930"]), paths.get((r["sym"], d))):
+                    continue
                 qty = int(per // r["o930"])
+                t20 = float(r.get("turn20") or 0)
+                if t20 > 0:
+                    qty = min(qty, int(MAX_PART * t20 // r["o930"]))
                 if qty < 1:
                     continue
                 hit = stop_exit(float(r["o930"]), paths.get((r["sym"], d)))
@@ -386,9 +409,9 @@ def backtest(capital: float = 100_000, start: str = "2022-09-01", end: str = "21
                 net = gross - c["total"]
                 pnl += net
                 ev.append({"t": "buy", "side": "long", "sym": r["sym"], "q": qty, "px": round(r["o930"], 2), "entry": round(r["o930"], 2),
-                           "note": f"BUY {r['sym']} at 09:30: opened {r['xgap']:+.1%} vs the market after results, still rising", "stopped": bool(hit)})
+                           "turn20": t20, "note": f"BUY {r['sym']} at 09:30: opened {r['xgap']:+.1%} vs the market after results, still rising", "stopped": bool(hit)})
                 ev.append({"t": "sell", "side": "long", "sym": r["sym"], "q": qty, "px": round(out_px, 2), "entry": round(r["o930"], 2),
-                           "pnl": round(net), "fees": round(c["total"] - c["slippage"]), "slip": round(c["slippage"]), "hours": 5.8, "why": why})
+                           "pnl": round(net), "fees": round(c["total"] - c["slippage"]), "slip": round(c["slippage"]), "hours": 5.8, "why": why, "turn20": t20})
                 closed.append({"net": net, "fees": c["total"] - c["slippage"], "gross": gross, "slip": c["slippage"], "days": 0})
                 trades.append({"symbol": r["sym"], "day": d, "entry": r["o930"], "exit": out_px, "qty": qty, "gap_vs_mkt": round(r["xgap"], 4),
                                "pnl": round(net), "won": net > 0})

@@ -193,6 +193,10 @@ def enter(db, broker, now: datetime, holidays: set[date], lookup, lines: list) -
     cap, free, margin = margin_money(db)                        # the whole account: drift's holdings are pledged as margin
     share, free_share, margin_share = cap / len(buys), max(free, 0.0) / len(buys), margin / len(buys)   # each signal's slice
     held = {p["symbol"] for p in db.get_open_positions(ACCOUNT)}
+    try:
+        turn20 = S.turnover20(today)
+    except Exception:                                               # no bhavcopy files: size as before rather than skip the day
+        turn20 = {}
     for b in buys:
         if b["symbol"] in held:                                     # already bought this morning before a crash: don't buy it twice
             continue
@@ -203,6 +207,14 @@ def enter(db, broker, now: datetime, holidays: set[date], lookup, lines: list) -
         elif allowed < S.LEVERAGE:
             lines.append(f"{b['symbol']}: Upstox allows only {allowed:g}x on this stock -- sized at {lev:g}x, not {S.LEVERAGE:g}x")
         qty = int(min(share * lev, margin_share * (allowed or 5.0)) // b["ltp"])   # never more than the pledge + cash margin allows
+        uc = (raw.get(keys[b["symbol"]]) or {}).get("upper_circuit")
+        if uc and b["ltp"] >= float(uc):                           # 2026-12-12: locked at the upper circuit = nobody selling
+            lines.append(f"{b['symbol']}: at its upper circuit ({uc}) -- no sellers, not bought")
+            continue
+        t20 = turn20.get(b["symbol"])
+        if t20 and qty * b["ltp"] > S.MAX_PART * t20:             # 2026-12-12: never more than 1% of the stock's normal day (as the backtest)
+            qty = int(S.MAX_PART * t20 // b["ltp"])
+            lines.append(f"{b['symbol']}: size capped at {S.MAX_PART:.0%} of its usual daily trading (Rs{t20 / 1e7:.1f} cr a day)")
         if qty < 1:
             lines.append(f"{b['symbol']}: one share costs more than its share of the money -- skipped")
             continue
@@ -258,6 +270,9 @@ def _close(db, broker, p: dict, now: datetime, reason: str, lines: list) -> bool
     if not px:
         lines.append(f"{p['symbol']}: no live price -- kept open, will retry")
         return False
+    if _at_lower_circuit(broker, p["instrument_key"], px):         # 2026-12-12: locked down = no buyers; the next run sells it
+        lines.append(f"{p['symbol']}: at its lower circuit ({px}) -- no buyers, kept open, will retry")
+        return False
     _record_fill(db, broker, p, now, lines)
     p = db.get_position(p["position_id"]) or p                 # _record_fill may have corrected the entry price
     from services.utils import telegram as T
@@ -284,6 +299,14 @@ def _close(db, broker, p: dict, now: datetime, reason: str, lines: list) -> bool
                     account_id=ACCOUNT, strategy=NAME, close=True)
     lines.append("SOLD " + T.sold_block(p["symbol"], f"{sold} shares", entry, px, net, c["total"], T.why_text(reason)))
     return True
+
+
+def _at_lower_circuit(broker, key: str, px: float) -> bool:
+    try:
+        lc = ((broker.get_quote_batch([key]) or {}).get(key) or {}).get("lower_circuit")
+    except Exception:                                              # no quote = sell as before
+        return False
+    return bool(lc) and float(px) <= float(lc)
 
 
 def swing_keep(db, p: dict) -> int:

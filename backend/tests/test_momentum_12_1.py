@@ -61,6 +61,18 @@ class TestBacktest(unittest.TestCase):
         self.assertLess(r["equity"][0], 100_000 + 1)
         self.assertEqual(len(r["days"]), len(r["equity"]))
 
+    def test_a_stock_that_stops_trading_is_sold_at_its_last_close(self):
+        # 2026-12-12: dead stocks (HDFC after the merger) are in the archive now; before, the sale used only yesterday's close -> NaN cash
+        p = panel(n_stocks=6)
+        gone = DAYS[275]
+        for k in ("O", "H", "L", "C"):
+            p[k].loc[p[k].index > gone, "S5"] = np.nan
+        r = M.backtest(100_000, str(DAYS[260].date()), str(DAYS[-1].date()), p=p, n=3, universe=6)
+        sale = [e for evs in r["events"] for e in evs if e["t"] == "sell" and e["sym"] == "S5"]
+        self.assertEqual(len(sale), 1)
+        self.assertAlmostEqual(sale[0]["px"], round(p["C"].at[gone, "S5"], 2))
+        self.assertTrue(all(v == v for v in r["equity"]))         # no NaN in the account value
+
     def test_web_backtest_shape(self):
         from unittest import mock
         p = panel(n_stocks=6)

@@ -154,7 +154,7 @@ def fetch_trades(db_path, day_from: date, day_to: date) -> list[dict]:
             "SELECT t.trade_id, t.position_id, t.symbol, t.direction, t.entry_price, t.exit_price, t.entry_dt, t.exit_dt, t.exit_reason, "
             "       p.breakeven_price, p.target_price "
             "FROM trades t LEFT JOIN positions p ON p.position_id = t.position_id "
-            "WHERE date(t.exit_dt) BETWEEN ? AND ? ORDER BY t.trade_id", (day_from.isoformat(), day_to.isoformat())).fetchall()
+            "WHERE date(t.exit_dt) BETWEEN ? AND ? AND t.exit_reason != 'dividend' ORDER BY t.trade_id", (day_from.isoformat(), day_to.isoformat())).fetchall()
     finally:
         con.close()
     return [dict(r) for r in rows]

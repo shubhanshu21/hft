@@ -53,7 +53,9 @@ def incomes(rows: list[dict], crypto: str = "business", swing: str = "capital_ga
     for r in rows:
         sold, bought = date.fromisoformat(r["exit_dt"][:10]), date.fromisoformat(r["entry_dt"][:10])
         net = float(r["net_pnl"])
-        if r["account_id"].startswith("CRYPTO"):
+        if r.get("exit_reason") == "dividend":                      # other sources, slab rate (2026-12-12)
+            out.append(T.Income(sold, "div", net))
+        elif r["account_id"].startswith("CRYPTO"):
             kind = CRYPTO_KIND[crypto]
             amt = float(r["qty"]) * (float(r["exit_price"]) - float(r["entry_price"])) if kind == "vda" else net
             out.append(T.Income(sold, kind, amt))
@@ -72,7 +74,7 @@ def load_rows(db=DB_DIR / "paper_trading.db") -> list[dict]:
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     try:
-        return [dict(r) for r in con.execute("SELECT account_id, strategy, qty, entry_price, exit_price, entry_dt, exit_dt, net_pnl, stt FROM trades")]
+        return [dict(r) for r in con.execute("SELECT account_id, strategy, qty, entry_price, exit_price, entry_dt, exit_dt, net_pnl, stt, exit_reason FROM trades")]
     finally:
         con.close()
 
