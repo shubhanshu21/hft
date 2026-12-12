@@ -20,6 +20,7 @@ class CatalogTest(unittest.TestCase):
         self.assertNotIn("DOT", row["default_symbols"])
         self.assertEqual(len(row["default_symbols"]), 11)
         self.assertIn("ZEC", row["default_symbols"])                # added 2026-11-20
+        self.assertEqual(row["slippage"]["AVAX"], 5.2)               # shown on the Backtest page, in basis points
 
     def test_breakout_pair_is_refused(self):                     # removed 2026-12-10 (closed since 2026-11-23, not used)
         with self.assertRaisesRegex(ValueError, "Unknown market or strategy"):

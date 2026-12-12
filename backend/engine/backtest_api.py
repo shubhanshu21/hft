@@ -79,7 +79,7 @@ def catalog() -> list[dict]:
                       "data": {"text": "daily candles of every NSE stock (about 4,250), refreshed nightly; NSE results dates", **ed.data_range()}}
     from markets.crypto.strategies.tf_5min.dip_reversal import strategy as dr
     dip_reversal = {"market": "crypto", "name": "dip_reversal", "timeframe": "5 minutes", "supported": True, "symbols": dr.available(), "crypto": True, "scalp": True,
-                     "default_symbols": list(dr.COINS), "summary": (dr.__doc__ or "").strip().split("\n")[0], "intraday": True, "default_risk_pct": dr.RISK_PCT * 100,
+                     "default_symbols": list(dr.COINS), "slippage": {c: round(dr.SLIP[c] * 1e4, 2) for c in dr.COINS}, "summary": (dr.__doc__ or "").strip().split("\n")[0], "intraday": True, "default_risk_pct": dr.RISK_PCT * 100,
                      "exposure": 3.0, "exposure_min": 1.0, "exposure_max": 5.0, "default_capital": 100_000}
     momentum_12_1 = {"market": "equity", "name": "momentum_12_1", "timeframe": "1 days", "supported": True, "symbols": [], "auto_universe": True,
                      "summary": "equity / momentum_12_1 -- swing: each month the 20 stocks with the best 12-month return (skipping the latest month) "

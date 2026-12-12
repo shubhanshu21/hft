@@ -215,7 +215,8 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
           {!auto && <div className={FIELD}><label htmlFor="maxpos">Most holdings at once</label><input id="maxpos" type="number" min="1" max="10" value={f.max_positions} onChange={set("max_positions")} /></div>}
           </>)}
         </div>
-        <p className="rounded-lg border border-line bg-panel-2 px-3.5 py-3 text-sm leading-[1.6] text-fg-2 [&_b]:text-fg"><b>Real costs on every trade</b> (they cannot be switched off): {many ? "each strategy's own Upstox costs (intraday for results gap, delivery for the swing ones) plus the slippage set above." : STRATEGY_FEES[strategy?.name] ?? FEES[market] ?? "the strategy's own cost model."}</p>
+        <p className="rounded-lg border border-line bg-panel-2 px-3.5 py-3 text-sm leading-[1.6] text-fg-2 [&_b]:text-fg"><b>Real costs on every trade</b> (they cannot be switched off): {many ? "each strategy's own Upstox costs (intraday for results gap, delivery for the swing ones) plus the slippage set above." : STRATEGY_FEES[strategy?.name] ?? FEES[market] ?? "the strategy's own cost model."}
+          {!many && strategy?.slippage && <><br />Slippage per buy or sell (each coin's real Delta India buy-sell gap, in % of the price): {Object.entries(strategy.slippage).map(([c, bp]) => `${c} ${(bp / 100).toFixed(4).replace(/0+$/, "")}%`).join(" · ")}</>}</p>
       </Panel>
 
       <Panel step={3} title="Income tax (Indian law)">
