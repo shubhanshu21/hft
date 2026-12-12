@@ -95,8 +95,8 @@ RISK_PCT = 0.06                                   # 2026-10-24, user's choice af
 MAX_CONCURRENT = 5                                # 2026-10-21 joint sweep: 5 beat 3 in both dev and test; 9 (no cap) decayed test -- see docstring
 TAKER = 0.0005 * 1.18                              # Delta Exchange India futures market order incl. 18% GST (verified live 2026-10-21 -- same rate as CoinDCX)
 MAKER = 0.0002 * 1.18                              # limit order (the take-profit) incl. GST
-SLIP = {"BTC": 0.00005, "ETH": 0.00005, "SOL": 0.0001, "BNB": 0.00015, "XRP": 0.0001, "DOGE": 0.00015, "AVAX": 0.00045,  # half-spread a side,
-        "LTC": 0.0002, "ZEC": 0.00005, "BCH": 0.00015, "TRX": 0.00015, "ADA": 0.0010, "DOT": 0.0006}   # Delta India book 2026-11-10; live paper fills (last price) pay it too
+SLIP = {"BTC": 0.00005, "ETH": 0.00005, "SOL": 0.0001, "BNB": 0.00015, "XRP": 0.00013, "DOGE": 0.00021, "AVAX": 0.00052,  # half-spread a side,
+        "LTC": 0.00028, "ZEC": 0.00005, "BCH": 0.00015, "TRX": 0.00015, "ADA": 0.0010, "DOT": 0.0006}   # Delta India book 2026-11-10; XRP/DOGE/AVAX/LTC raised 2026-12-12 to the recorded 6-12 Dec median; live paper fills pay it too
 BBDELTA_MULT = 0.008
 CLOSEDELTA_MULT = 0.0175
 TAIL_MULT = 0.25

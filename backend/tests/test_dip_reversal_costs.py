@@ -9,6 +9,8 @@ class RealCostsTest(unittest.TestCase):
         self.assertEqual(set(S.COINS) - set(S.SLIP), set(), "no coin may fall back to the 1.5bp default")
         self.assertGreaterEqual(S.SLIP["AVAX"], 0.0004)            # ~4bp a side on Delta, not 1.5bp
         self.assertGreaterEqual(S.SLIP["LTC"], 0.0002)
+        for c, real in {"AVAX": 0.00052, "LTC": 0.00028, "DOGE": 0.00021, "XRP": 0.00013}.items():   # Delta book median 6-12 Dec 2026
+            self.assertGreaterEqual(S.SLIP[c], real)
 
     def test_dot_and_ada_are_not_traded(self):
         self.assertNotIn("DOT", S.COINS)
