@@ -191,7 +191,7 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
             <div className={FIELD}><label htmlFor="exposure">Size (x the account)</label>
               <input id="exposure" type="number" min={strategy.exposure_min} max={strategy.exposure_max} step="0.5" value={f.exposure} onChange={set("exposure")} />
               <span className={HINT}>How much stock each morning buys, as a multiple of your money (Upstox intraday allows up to 5x), split across that
-                morning's buys, never more than Upstox allows on that stock. The paper account uses {strategy.exposure}x. Fair test Sep 2022-Oct 2026 (stocks traded heavily for a year): 1x Rs1L -> Rs2.11L (worst fall -7%), 2x Rs4.31L (-15%), 3x Rs8.16L (-21%), 5x Rs23.8L (-34%).</span>
+                morning's buys, never more than Upstox allows on that stock. The paper account uses {strategy.exposure}x. Whole equity account (results gap + drift + momentum), Rs1L Jan 2022-Dec 2026 after tax, with the 1% size cap (re-test 12 Dec 2026): 1x Rs3.8L (worst fall -13%), 2x Rs8.0L (-18%), 3x Rs13.8L (-26%), 4x Rs17.5L (-31%), 5x Rs17.9L (-32%) -- past 4x Upstox limits and the size cap add little.</span>
               {+f.exposure >= 4 && <span className={WARN} role="alert">At {f.exposure}x a bad results day hurts a lot: at 5x the worst single day was -28% and the worst fall -34%.</span>}</div>
           ) : monthly ? (
             <div className={FIELD}><label htmlFor="exposure">Exposure (x the account)</label>
