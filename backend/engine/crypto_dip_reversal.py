@@ -44,11 +44,6 @@ CONTRACT_VALUE = {"BTC": 0.001, "ETH": 0.01, "SOL": 1, "BNB": 0.1, "XRP": 1, "DO
 _log = logging.getLogger("crypto_dip_reversal")
 
 
-def position_id(bar_t: int, coin: str) -> str:
-    """Unique per account: the Binance demo runs this same code and buys on the same candles (2026-12-12: a shared id hid its LTC trade)."""
-    return f"POS_DIPREV_{bar_t}_{coin}" if ACCOUNT_ID == "CRYPTO_DIP_REVERSAL" else f"POS_{ACCOUNT_ID}_{bar_t}_{coin}"
-
-
 def _delta() -> DeltaDemoBroker | None:
     """A broker instance if real demo orders are switched on (DELTA_PLACE_REAL_ORDERS=true in .env) and keys are configured, else
     None and every coin runs this engine's own simulated fill, fully sized by our own Rs1L ledger. BOTH the .env flag AND all three
@@ -460,7 +455,7 @@ def process_entries(db: TradingDB, state: dict, candles_map: dict, live_info: di
             else:
                 contracts = None                                    # too small for even 1 contract -- simulate instead
 
-        pos_id = position_id(int(last["t"]), coin)
+        pos_id = f"POS_DIPREV_{int(last['t'])}_{coin}"
         now_iso = datetime.now(IST).isoformat()
         open_pos[coin] = {"position_id": pos_id, "entry_price": entry_px, "sl_price": sl_px, "tp_price": entry_px * (1 + S.ROI),
                            "pos_usd": pos_usd, "qty": qty, "entry_bar_t": int(last["t"]) + BAR_MS, "entry_time": now_iso,

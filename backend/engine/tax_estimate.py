@@ -72,8 +72,7 @@ def load_rows(db=DB_DIR / "paper_trading.db") -> list[dict]:
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     try:
-        return [dict(r) for r in con.execute("SELECT account_id, strategy, qty, entry_price, exit_price, entry_dt, exit_dt, net_pnl, stt FROM trades "
-                                                    "WHERE account_id != 'BINANCE_DEMO'")]     # fake money: never income
+        return [dict(r) for r in con.execute("SELECT account_id, strategy, qty, entry_price, exit_price, entry_dt, exit_dt, net_pnl, stt FROM trades")]
     finally:
         con.close()
 

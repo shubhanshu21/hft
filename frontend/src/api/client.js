@@ -24,5 +24,4 @@ export async function listSamples() {
   return res.ok ? res.json() : [];
 }
 export const getSample = (file) => fetch(`data/${file}`).then((r) => r.json());
-export const getBinanceDemo = () => request("/api/binance-demo");
 export const saveTaxSettings = (s) => request("/api/tax/settings", { method: "POST", body: JSON.stringify(s) });

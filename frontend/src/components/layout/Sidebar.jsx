@@ -1,6 +1,6 @@
 import Icon from "../ui/Icon.jsx";
 
-export const NAV = [["today", "Desk", "grid"], ["paper", "Accounts", "wallet"], ["binance", "Binance demo", "coins"], ["results", "Research", "chart"], ["new", "Backtest", "play"]];
+export const NAV = [["today", "Desk", "grid"], ["paper", "Accounts", "wallet"], ["results", "Research", "chart"], ["new", "Backtest", "play"]];
 
 /** Page tabs under the navy top bar (2026-12-10: replaced the left rail). On a phone the same tabs become a bottom tab bar. */
 export default function Nav({ page }) {

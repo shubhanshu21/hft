@@ -4,7 +4,7 @@
 
 - crypto `dip_reversal`: **RISK_PCT=6%** (scaled 0.6-1.8x by market volatility), crowd rule **off**, 15% target / 7% stop, max 5 open,
   Rs1L, Delta demo orders **off**. The 8% figures in the row are the earlier setting, kept as history.
-  **BCH added 2026-12-11 (11 coins):** walk-forward 2022-24 / 2025-26 +148/+198 -> +163/+216%/yr, worst fall unchanged; same test kept 7% / 15% / 5 open (27/27 settings positive on 2025-26). Also trades its own Rs1L on Binance's futures demo (`engine/binance_dip_reversal.py`).
+  **BCH added 2026-12-11 (11 coins):** walk-forward 2022-24 / 2025-26 +148/+198 -> +163/+216%/yr, worst fall unchanged; same test kept 7% / 15% / 5 open (27/27 settings positive on 2025-26).
   **Open-interest filter since 2026-11-21 (user's yes):** skip a buy when Binance open interest rose during the dip by more than 0.25x the
   1-hour price drop (new sellers, not forced selling; those dips made ~0 in 2022-24 and 2025-26). Rs1L 2022-Nov 2026 after tax
   Rs28.2L / -75% -> Rs40.8L / -71%, 1,529 -> 1,294 trades; better under 4 random coin orders. Data: var/archive/crypto/metrics/ (nightly).

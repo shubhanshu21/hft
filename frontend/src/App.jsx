@@ -9,7 +9,6 @@ import CommandPalette from "./components/layout/CommandPalette.jsx";
 const ResultsPage = lazy(() => import("./pages/ResultsPage.jsx"));
 const NewBacktestPage = lazy(() => import("./pages/NewBacktestPage.jsx"));
 const PaperPage = lazy(() => import("./pages/PaperPage.jsx"));
-const BinanceDemoPage = lazy(() => import("./pages/BinanceDemoPage.jsx"));
 import TodayPage from "./pages/TodayPage.jsx";
 import { useHashRoute } from "./hooks/useHashRoute.js";
 
@@ -29,7 +28,7 @@ export default function App() {
         <Suspense fallback={<Loader text="Opening the page…" />}>
           {/* each page rises in on arrival, its first blocks a beat apart */}
           <div className="motion-safe:[&>*]:animate-rise [&>*:nth-child(2)]:[animation-delay:.04s] [&>*:nth-child(3)]:[animation-delay:.08s] [&>*:nth-child(4)]:[animation-delay:.12s]" key={`${page}/${id ?? ""}`}>
-          {page === "today" ? <TodayPage /> : page === "new" ? <NewBacktestPage /> : page === "paper" ? <PaperPage accountId={id} /> : page === "binance" ? <BinanceDemoPage /> :
+          {page === "today" ? <TodayPage /> : page === "new" ? <NewBacktestPage /> : page === "paper" ? <PaperPage accountId={id} /> :
             <ResultsPage runId={id ? decodeURIComponent(id) : undefined} />}
           </div>
         </Suspense>
