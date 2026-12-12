@@ -16,4 +16,7 @@ const ORDER = { newest: (a, b) => when(b) - when(a), profit: (a, b) => pnl(b) - 
                 name: (a, b) => String(a.symbol).localeCompare(String(b.symbol)) };
 export const sortRows = (rows, by = "newest") => [...rows].sort(ORDER[by] ?? ORDER.newest);
 
-export const totals = (rows) => ({ n: rows.length, won: rows.filter((r) => pnl(r) > 0).length, net: Math.round(rows.reduce((a, r) => a + pnl(r), 0)) });
+// dividend rows (2026-12-12) are cash paid on a holding, not trades: counted in the money, not in trades / wins
+const isDiv = (r) => r.exit_reason === "dividend";
+export const totals = (rows) => ({ n: rows.filter((r) => !isDiv(r)).length, won: rows.filter((r) => !isDiv(r) && pnl(r) > 0).length,
+  net: Math.round(rows.reduce((a, r) => a + pnl(r), 0)) });

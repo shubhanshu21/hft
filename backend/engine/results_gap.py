@@ -210,11 +210,13 @@ def enter(db, broker, now: datetime, holidays: set[date], lookup, lines: list) -
         uc = (raw.get(keys[b["symbol"]]) or {}).get("upper_circuit")
         if uc and b["ltp"] >= float(uc):                           # 2026-12-12: locked at the upper circuit = nobody selling
             lines.append(f"{b['symbol']}: at its upper circuit ({uc}) -- no sellers, not bought")
+            st["last_check"].setdefault("notes", []).append(f"{b['symbol']} not bought: stuck at its upper price limit (no sellers)")
             continue
         t20 = turn20.get(b["symbol"])
         if t20 and qty * b["ltp"] > S.MAX_PART * t20:             # 2026-12-12: never more than 1% of the stock's normal day (as the backtest)
             qty = int(S.MAX_PART * t20 // b["ltp"])
             lines.append(f"{b['symbol']}: size capped at {S.MAX_PART:.0%} of its usual daily trading (Rs{t20 / 1e7:.1f} cr a day)")
+            st["last_check"].setdefault("notes", []).append(f"{b['symbol']} bought smaller: at most 1% of its usual day's trading")
         if qty < 1:
             lines.append(f"{b['symbol']}: one share costs more than its share of the money -- skipped")
             continue
@@ -331,10 +333,10 @@ def _keep_as_swing(db, p: dict, keep: int, now: datetime) -> None:
 
 
 def exit_all(db, broker, now: datetime, lines: list) -> None:
-    for p in _own(db):
-        _close(db, broker, p, now, "end_of_day", lines)
+    held = [p["symbol"] for p in _own(db) if not _close(db, broker, p, now, "end_of_day", lines)]
     db.record_snapshot(ACCOUNT)                    # the day's value for the account page's chart (MCX and crypto write theirs too)
     st = _state()
+    st["exit_held"] = held                         # not sold (lower price limit / no price): the account page's Today box
     st["exited_on"] = str(now.date())
     _save_state(st)
 

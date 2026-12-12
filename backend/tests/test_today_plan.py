@@ -40,6 +40,15 @@ class TestTodayPlan(unittest.TestCase):
         t = self.plan("RESULTS_GAP")
         self.assertIn("bought XYZ", t); self.assertIn("buying at the open GOOD", t)
 
+    def test_skip_reasons_and_unsold_stocks_show(self):
+        # 2026-12-12: the 1% size cap, the upper / lower price limits were only in the logs
+        self.write("results_gap_state.json", entry_date="2026-11-18", exited_on="2026-11-18", exit_held=["LOCKD"],
+                   last_check={"candidates": 2, "market_gap": 0.0, "signals": ["BIG"],
+                               "notes": ["BIG bought smaller: at most 1% of its usual day's trading"]})
+        t = self.plan("RESULTS_GAP")
+        self.assertIn("BIG bought smaller", t)
+        self.assertIn("not sold at 15:20", t); self.assertIn("LOCKD", t)
+
     def test_no_prices_at_0930(self):
         self.write("results_gap_state.json", entry_date="2026-11-18", last_check={"candidates": 3, "market_gap": None, "signals": []})
         self.assertIn("no usable prices", self.plan("RESULTS_GAP"))

@@ -146,6 +146,7 @@ export default function PaperPage({ accountId }) {
               <span className="block text-sm font-medium text-muted">Account value</span>
               <span className="mt-0.5 mb-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1"><b className="text-3xl leading-[1.05] max-sm:text-2xl font-bold tracking-[-.04em] tabular-nums">{inr(shown)}</b><span className="text-sm font-medium tracking-normal text-muted">{inrWords(shown)}</span></span>
               <span className={`inline-flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-full px-3 py-[5px] text-sm font-semibold tabular-nums ${gain >= 0 ? "bg-gain-bg text-gain" : "bg-loss-bg text-loss"}`}><b className="text-sm font-bold">{signed(gain)}</b> {pct >= 0 ? "+" : "-"}{Math.abs(pct).toFixed(1)}%<small className="text-xs font-normal text-fg-2">since the start on {inr(acc.initial_capital ?? 0)}</small></span>
+              {(d.stats.dividends > 0 || d.stats.tax_paid > 0) && <span className="mt-2 block text-xs text-muted">{d.stats.dividends > 0 && <>includes dividends <b className="text-gain">{inr(d.stats.dividends)}</b></>}{d.stats.dividends > 0 && d.stats.tax_paid > 0 && " · "}{d.stats.tax_paid > 0 && <>income tax already taken out <b className="text-fg">{inr(d.stats.tax_paid)}</b></>}</span>}
             </div>
             <dl className="m-0 grid grid-cols-[repeat(4,auto)] max-[1280px]:grid-cols-[repeat(2,auto)] max-[1280px]:gap-y-2.5 max-sm:w-full max-sm:grid-cols-2 [&>div]:min-w-0 [&>div]:border-l [&>div]:border-line [&>div]:px-[18px] [&>div]:py-0.5 max-sm:[&>div]:px-2.5 max-sm:[&>div:nth-child(odd)]:border-l-0 max-sm:[&>div:nth-child(odd)]:pl-0 [&_dt]:text-sm [&_dt]:font-medium [&_dt]:text-muted [&_dd]:mx-0 [&_dd]:mt-[3px] [&_dd]:mb-px [&_dd]:text-lg [&_dd]:font-bold [&_dd]:tracking-[-.02em] [&_dd]:whitespace-nowrap [&_dd]:tabular-nums [&_small]:text-xs [&_small]:whitespace-nowrap [&_small]:text-muted">
               <div><dt>Open trades now</dt><dd className={tone(open)}>{signed(open)}</dd><small>{d.positions.length} open</small></div>
@@ -223,10 +224,10 @@ export default function PaperPage({ accountId }) {
               <thead><tr><th>{noun}</th><th>Bought</th><th>Sold</th><th className="n">Qty</th><th className="n">Buy</th><th className="n">Sell</th><th className="n">Fees</th><th className="n">Profit after fees</th><th>Why it ended</th></tr></thead>
               <tbody>{tradePaged.rows.map((t, i) => <tr key={`${t.symbol}${t.exit_dt}${i}`}>
                 <td className="c-name max-sm:col-span-full"><b className="mr-2">{t.symbol}</b>{chip(t.strategy)}</td><td className="max-sm:col-span-2" data-label="Bought">{when(t.entry_dt)}</td><td className="max-sm:col-span-2" data-label="Sold">{when(t.exit_dt)}</td>
-                <td className="n" data-label="Qty">{qtyFmt(t.qty)}</td><td className="n" data-label="Buy">{pxFmt(t.entry_price)}</td><td className="n" data-label="Sell">{pxFmt(t.exit_price)}</td>
+                <td className="n" data-label="Qty">{qtyFmt(t.qty)}</td>{t.exit_reason === "dividend" ? <td className="n text-muted" data-label="Buy / sell" colSpan={2}>held, not sold</td> : <><td className="n" data-label="Buy">{pxFmt(t.entry_price)}</td><td className="n" data-label="Sell">{pxFmt(t.exit_price)}</td></>}
                 <td className="n" data-label="Fees">{inr(t.total_friction ?? 0)}</td>
                 <td className="n" data-label="Profit after fees"><span className={plPill(t.net_pnl ?? 0)}>{signed(t.net_pnl ?? 0)}</span></td>
-                <td className="max-w-[30ch] whitespace-normal! text-fg-2 max-sm:col-span-full max-sm:max-w-none" data-label="Why it ended">{whyText(t.exit_reason)}</td></tr>)}</tbody>
+                <td className={`max-w-[30ch] whitespace-normal! max-sm:col-span-full max-sm:max-w-none ${t.exit_reason === "disaster_stop" || t.exit_reason === "stop" ? "font-semibold text-loss" : t.exit_reason === "dividend" ? "font-semibold text-gain" : "text-fg-2"}`} data-label="Why it ended">{whyText(t.exit_reason)}</td></tr>)}</tbody>
             </table><TableFoot f={tf} set={setT} paged={tradePaged} /></div>)}
         </>)}
       </Pane>

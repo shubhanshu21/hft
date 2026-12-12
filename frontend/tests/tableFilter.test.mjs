@@ -39,3 +39,8 @@ test("sort: newest, biggest profit, biggest loss, name", () => {
 test("totals of what is shown", () => {
   assert.deepEqual(totals(T), { n: 4, won: 2, net: -21345 });
 });
+
+test("dividend rows add money but are not trades or wins (2026-12-12)", () => {
+  const rows = [{ net_pnl: 100, exit_reason: "end_of_day" }, { net_pnl: -40, exit_reason: "disaster_stop" }, { net_pnl: 25, exit_reason: "dividend" }];
+  assert.deepEqual(totals(rows), { n: 2, won: 1, net: 85 });
+});

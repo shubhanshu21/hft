@@ -74,8 +74,10 @@ export default function MetricsGrid({ metrics: m, best = null, worst = null, equ
         {steps.length > 0 && (
           <div className={GROUP}>
             <CardHead icon="receipt">Where the money went</CardHead>
-            <div className="overflow-x-auto [-webkit-overflow-scrolling:touch]"><Bridge steps={steps} /></div>
-            <details className="mt-1.5"><summary className="mb-1.5 cursor-pointer text-sm text-accent">Show as a list</summary><Waterfall steps={steps} /></details>
+            {/* phone: the chart's 520px would scroll sideways (2026-12-12), so the same steps show as the list */}
+            <div className="max-sm:hidden"><Bridge steps={steps} /></div>
+            <div className="sm:hidden"><Waterfall steps={steps} /></div>
+            <details className="mt-1.5 max-sm:hidden"><summary className="mb-1.5 cursor-pointer text-sm text-accent">Show as a list</summary><Waterfall steps={steps} /></details>
           </div>
         )}
         <div className={GROUP}>

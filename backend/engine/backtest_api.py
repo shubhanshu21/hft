@@ -337,6 +337,9 @@ def today_plan(account: str, now: datetime | None = None, state_dir=None) -> lis
                 out.append("Results gap: bought " + ", ".join(str(x.get("symbol", x)) if isinstance(x, dict) else str(x) for x in sig) + " at 09:30, sold at 15:20.")
             else:
                 out.append(f"Results gap: {n or 0} liquid stock(s) had results; none opened 7%+ above the market and kept rising, so no buy.")
+            out += [f"Results gap: {x}." for x in chk.get("notes") or []]
+        if rg.get("exited_on") == today and rg.get("exit_held"):
+            out.append("Results gap: not sold at 15:20 (stuck at its lower price limit or no price): " + ", ".join(rg["exit_held"]) + "; sold on the next run.")
         ed = _read_state("earnings_drift_state.json", state_dir)
         if ed.get("day") == today:
             b = ed.get("breadth")
@@ -526,9 +529,11 @@ def paper_summary(account: str = "CRYPTO_DIP_REVERSAL") -> dict:
     except Exception:                                             # the "Today" box must never break the page
         traceback.print_exc(); plan = []
     vs = backtest_check(account)
+    sold = [t for t in trades if t.get("exit_reason") != "dividend"]   # dividend rows are cash paid, not trades (2026-12-12)
     return {"available": True, "account_id": account, "accounts": tabs, "account": acc, "positions": pos, "trades": trades, "equity": snaps, "deposits": deposits, "ledger": ledger, "engine": engine, "plan": plan, "vs_backtest": vs,
-            "stats": {"closed": len(trades), "wins": sum(1 for t in trades if (t["net_pnl"] or 0) > 0), "net": round(sum(t["net_pnl"] or 0 for t in trades)),
-                      "fees": round(sum(t["total_friction"] or 0 for t in trades))}}
+            "stats": {"closed": len(sold), "wins": sum(1 for t in sold if (t["net_pnl"] or 0) > 0), "net": round(sum(t["net_pnl"] or 0 for t in trades)),
+                      "fees": round(sum(t["total_friction"] or 0 for t in trades)), "dividends": round(sum(t["net_pnl"] or 0 for t in trades if t not in sold)),
+                      "tax_paid": round(-sum(float(r.get("amount") or 0) for r in ledger if float(r.get("amount") or 0) < 0 and str(r.get("note") or "").startswith("Income tax")))}}
 
 
 def _today_part(p: dict, today: str, crypto: bool) -> float:

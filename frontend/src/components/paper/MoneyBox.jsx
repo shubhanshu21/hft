@@ -29,8 +29,8 @@ export default function MoneyBox({ acc, ledger, onMove }) {
     <>
       <form className="flex flex-col gap-2" onSubmit={go}>
         <div className={SEG} role="group" aria-label="Add or take out">
-          <button type="button" className={`${segBtn(kind === "add", true)} flex-1`} onClick={() => setKind("add")}>Add money</button>
-          <button type="button" className={`${segBtn(kind === "withdraw", true)} flex-1`} onClick={() => setKind("withdraw")}>Take out</button>
+          <button type="button" className={`${segBtn(kind === "add", true)} flex-1 max-sm:min-h-11`} onClick={() => setKind("add")}>Add money</button>
+          <button type="button" className={`${segBtn(kind === "withdraw", true)} flex-1 max-sm:min-h-11`} onClick={() => setKind("withdraw")}>Take out</button>
         </div>
         <label className="flex flex-col gap-1 text-xs font-medium text-muted">Amount (Rs)
           <input type="number" min="1" step="1" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={kind === "add" ? "e.g. 20000" : `up to ${Math.floor(free)}`} />
@@ -39,7 +39,7 @@ export default function MoneyBox({ acc, ledger, onMove }) {
           <input type="text" maxLength={80} value={note} onChange={(e) => setNote(e.target.value)} placeholder={kind === "add" ? "e.g. salary" : "e.g. rent"} />
         </label>
         <p className={`${NOTE_SM} m-0`}>{kind === "add" ? "Counts as money put in, not profit." : `Free cash ${inr(free)}; money in open trades can't be taken out.`}</p>
-        <button type="submit" className={BTN_MAIN} disabled={busy || !ok}>{busy ? "Saving..." : kind === "add" ? `Add ${n > 0 ? inr(n) : "money"}` : `Take out ${n > 0 ? inr(n) : "money"}`}</button>
+        <button type="submit" className={`${BTN_MAIN} max-sm:min-h-11`} disabled={busy || !ok}>{busy ? "Saving..." : kind === "add" ? `Add ${n > 0 ? inr(n) : "money"}` : `Take out ${n > 0 ? inr(n) : "money"}`}</button>
         {msg && <p className={`${NOTE_SM} m-0`} role="status">{msg}</p>}
         {err && <p className={`${ERROR} m-0`} role="alert">{err}</p>}
       </form>
