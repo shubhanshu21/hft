@@ -1,5 +1,10 @@
 export const inr = (v) => (v < 0 ? "-" : "") + "₹" + Math.abs(Math.round(v)).toLocaleString("en-IN");
 export const signed = (v) => (v >= 0 ? "+" : "-") + "₹" + Math.abs(Math.round(v)).toLocaleString("en-IN");
+// "₹21.13 Cr" / "₹5.35 L": short enough for chart labels (full figure stays in the hover title)
+export const inrShort = (v, sign = false) => {
+  const a = Math.abs(v), s = v < 0 ? "-" : sign ? "+" : "";
+  return s + (a >= 1e7 ? `₹${(a / 1e7).toFixed(2)} Cr` : a >= 1e5 ? `₹${(a / 1e5).toFixed(2)} L` : "₹" + Math.round(a).toLocaleString("en-IN"));
+};
 export const tone = (v) => (v >= 0 ? "up" : "down");
 const parse = (s) => new Date(s + "T00:00:00");
 export const longDate = (s) => parse(s).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });

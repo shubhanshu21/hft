@@ -2,31 +2,10 @@ import Stat from "../ui/Stat.jsx";
 import Icon from "../ui/Icon.jsx";
 import Sparkline from "../ui/Sparkline.jsx";
 import Bridge from "./Bridge.jsx";
+import { moneySteps } from "../../lib/moneySteps.js";
+export { moneySteps };
 import { inr, pct, shortDate, signed, tone } from "../../lib/format.js";
 
-/** The steps from the starting money to what you keep: [{ label, hint, kind, lo, hi, amount }] on one shared rupee scale.
- *  Crypto runs carry final_pretax (the gap to final_equity is the income tax); MCX runs have no tax line.
- *  2026-10-24: replaces the old "Costs" card, which mixed before-tax and after-tax numbers and confused the user. */
-export function moneySteps(m) {
-  if (m.gross_profit == null || m.start_capital == null) return [];
-  const S = m.start_capital, G = m.gross_profit, slip = m.slippage ?? 0;
-  const pre = m.final_pretax ?? m.final_equity;
-  const fees = m.final_pretax != null ? G - (pre - S) - slip : (m.fees ?? 0);
-  const tax = pre - m.final_equity;
-  const steps = [{ label: "You started with", short: "Started", kind: "base", lo: 0, hi: S, amount: inr(S) }];
-  let x = S;
-  steps.push({ label: "Profit from price moves", short: "Price moves", hint: "what the trades earned before fees", kind: G >= 0 ? "gain" : "loss", lo: Math.min(x, x + G), hi: Math.max(x, x + G), amount: signed(G) });
-  x += G;
-  steps.push({ label: "Fees + funding paid", short: "Fees", hint: "exchange fees, GST, funding", kind: "loss", lo: x - fees, hi: x, amount: signed(-fees) });
-  x -= fees;
-  if (slip > 0.5) { steps.push({ label: "Slippage", short: "Slippage", hint: "worse fills than the quoted price", kind: "loss", lo: x - slip, hi: x, amount: signed(-slip) }); x -= slip; }
-  if (tax > 0.5) {
-    steps.push({ label: "Your money before income tax", short: "Before tax", kind: "base", lo: 0, hi: pre, amount: inr(pre) });
-    steps.push({ label: "Income tax", short: "Tax", hint: m.tax_mode === "strict" ? "strict crypto rule" : "as per Indian law, see the table by year", kind: "loss", lo: pre - tax, hi: pre, amount: signed(-tax) });
-  }
-  steps.push({ label: "You keep", short: "You keep", kind: "total", lo: 0, hi: m.final_equity, amount: inr(m.final_equity), final: true });
-  return steps;
-}
 
 const WF_BAR = { base: "bg-[color-mix(in_srgb,var(--muted)_45%,transparent)]", gain: "bg-gain", loss: "bg-loss", total: "bg-accent" };
 const KPI_SPARK = "-mx-1 mt-0.5 -mb-1.5 w-[calc(100%+8px)]";

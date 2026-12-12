@@ -21,7 +21,7 @@ export default function Bridge({ steps }) {
             <title>{`${s.label}: ${s.amount}`}</title>
             {next && <line x1={cx(i) + bw / 2} x2={cx(i + 1) - bw / 2} y1={y(joinV)} y2={y(joinV)} className="stroke-muted stroke-1 [stroke-dasharray:3_3] [stroke-opacity:.5]" />}
             <rect x={x} y={y0} width={bw} height={h} rx="4" className={BAR[s.kind]} />
-            <text x={cx(i)} y={y0 - 9} textAnchor="middle" className="fill-fg font-sans text-sm font-semibold">{s.amount}</text>
+            <text x={cx(i)} y={y0 - 9} textAnchor="middle" className="fill-fg font-sans text-sm font-semibold">{s.short_amount ?? s.amount}</text>
             <text x={cx(i)} y={H - bottom + 20} textAnchor="middle" className="fill-muted font-sans text-xs">{s.short}</text>
           </g>
         );
