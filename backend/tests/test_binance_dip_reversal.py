@@ -85,6 +85,20 @@ class TestSetup(unittest.TestCase):
         self.assertIsNot(E._delta, None)
 
 
+class PositionIds(unittest.TestCase):
+    def test_paper_and_binance_never_share_a_position_id(self):
+        import importlib
+        import engine.crypto_dip_reversal as E
+        paper = E.position_id(1797019800000, "LTC")
+        self.assertEqual(paper, "POS_DIPREV_1797019800000_LTC")      # unchanged: open paper positions keep matching
+        try:
+            from unittest import mock
+            with mock.patch.object(E, "ACCOUNT_ID", "BINANCE_DEMO"):
+                self.assertNotEqual(E.position_id(1797019800000, "LTC"), paper)
+        finally:
+            importlib.reload(E)
+
+
 if __name__ == "__main__":
     unittest.main()
 
