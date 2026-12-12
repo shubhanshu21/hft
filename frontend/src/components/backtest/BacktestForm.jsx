@@ -139,7 +139,7 @@ export default function BacktestForm({ strategies, onSubmit, busy }) {
         {auto && !gap && (
           <p className={HINT_P}>This strategy chooses its own stocks from the most-traded NSE stocks of each day (about 4,250 checked, no fixed list).
             {strategy.name === "earnings_drift"
-              ? " Swing, daily data: from the day's 200 most-traded, it buys a stock at the open two days after quarterly results that beat the market by more than 4% on double volume, up to 10 at a time (a tenth of the money each), and sells at the open after 40 trading days, with no stop. It buys only while half of those 200 stocks are above their 50-day average. Its paper trading shares the Rs1 lakh equity account with results_gap."
+              ? " Swing, daily data: from the day's 200 most-traded, it buys a stock at the open two days after quarterly results that beat the market by more than 4% on double volume, up to 5 at a time (a fifth of the money each, since 12 Dec 2026), and sells at the open after 40 trading days, with no stop. It buys only while half of those 200 stocks are above their 50-day average. Its paper trading shares the Rs1 lakh equity account with results_gap."
               : " On the first trading day of each month it holds the 20 with the best 12-month return (skipping the latest month) among the 300 most-traded, a twentieth of the money each, kept while they stay in the top 20; no stop. Risk per trade does not apply."}
             {" "}Daily data starts January 2022, so the first signals are in late 2022.</p>
         )}

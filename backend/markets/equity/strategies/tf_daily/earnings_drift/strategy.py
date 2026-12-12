@@ -6,7 +6,7 @@ Rules (research 2026-10-16, unchanged since):
   * reaction = the stock's return from the close before the meeting day to the close of the day after it, minus the average stock's;
   * buy when the reaction is above +4% and the two days' traded value is at least 2x its 50-day average, at the open two days after the
     meeting (the reaction is known by then), strongest reaction first, only while >= 50% of the 200 stocks are above their 50-day average;
-  * up to 10 stocks, 1/10 of the strategy's money each (5 x 1/5 until 2026-10-29); sell at the open after 40 trading days. NO stop: stops cut the drift short
+  * up to 5 stocks, 1/5 of the strategy's money each (since 2026-12-12; 10 x 1/10 from 2026-10-29, 5 before); sell at the open after 40 trading days. NO stop: stops cut the drift short
     (Rs1L -> Rs0.86-0.93L with a 2.5-ATR stop, against Rs1.95L without).
 Re-test 2026-10-29 (same rules, data to 2026-10-19): Rs1L -> Rs1.95L since Oct 2022 (+18%/yr, worst fall -16%, 65 trades, 75% won),
 2022-24 +20%/yr, 2025-26 +16%/yr, every year positive (2026 +7%). Not proven: four years, few trades.
@@ -41,7 +41,7 @@ NAME = "earnings_drift"
 EVENTS_FILE = ARCHIVE_ROOT / "nse" / "board_meetings_all.csv.gz"
 DATA_DIR = ARCHIVE_ROOT / "equity_all"            # every NSE equity, daily (markets/equity/all_daily.py, nightly)
 MIN_REACTION, MIN_VOL_SURGE = 0.04, 2.0
-K, HOLD_DAYS = 10, 40          # 10 stocks since 2026-10-29 (was 5): see the docstring
+K, HOLD_DAYS = 5, 40           # 5 stocks again since 2026-12-12 (10 from 2026-10-29): one-pot Rs1L, 4x, after tax: +16% 2022-24, +9% 2025-26, worst fall same; 4-8 all beat 10
 MIN_BREADTH_PCT = 50.0
 SLEEVE_CAPITAL = 100_000.0
 KEEP_RESULTS_GAP = True          # 2026-11-18 (user's yes): at 15:20 results_gap keeps one 1/10 slot of each stock as a 40-day holding

@@ -175,7 +175,11 @@ class TestEngine(Base):
 
 
 class TestTenSlots(Base):
-    """2026-10-29: up to 10 stocks, a tenth of the drift money each (was 5 x 1/5)."""
+    """Slot mechanics, worked with 10 slots (the 2026-10-29..12-12 setting; live uses 5 since 2026-12-12, see test_live_uses_five)."""
+    def setUp(self):
+        super().setUp()
+        p = mock.patch.object(S, "K", 10); p.start(); self.addCleanup(p.stop)
+
     def many(self, n):
         syms = [f"W{i:02d}" for i in range(n)] + [f"F{i}" for i in range(20)]
         C = pd.DataFrame(100.0, index=DAYS, columns=syms); VAL = pd.DataFrame(1e7, index=DAYS, columns=syms)
@@ -299,6 +303,12 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class TestFiveSlotsSetting(unittest.TestCase):
+    def test_five_slots_since_2026_12_12(self):
+        # one-pot Rs1L, 4x, after tax: 5 slots +16% 2022-24 / +9% 2025-26 vs 10; 4, 6, 8 all beat 10 too (smooth, not one lucky value)
+        self.assertEqual((S.K, S.HOLD_DAYS), (5, 40))
+
+
 class TestKeptResultsGapInBacktest(unittest.TestCase):
     def test_backtest_buys_the_kept_results_gap_stock_after_the_open_buys(self):
         ind = make_ind()
@@ -307,7 +317,7 @@ class TestKeptResultsGapInBacktest(unittest.TestCase):
             r = S.backtest("2026-10-20", "2026-10-23", 100_000, ind=dict(ind, H=ind["C"], L=ind["C"]), record=True,
                            extra={d: [("F1", 100.0), ("NOSUCH", 50.0)]})
         buys = [e for evs in r["replay"]["events"] for e in evs if e["t"] == "buy"]
-        self.assertEqual([(b["sym"], b["q"]) for b in buys], [("F1", 100)])            # a 1/10 slot of Rs1L at Rs100; unknown stock skipped
+        self.assertEqual([(b["sym"], b["q"]) for b in buys], [("F1", 1e5 / S.K // 100)])   # one 1/K slot of Rs1L at Rs100; unknown stock skipped
         self.assertIn("kept for 40 days", buys[0]["note"])
 
 

@@ -21,6 +21,10 @@ def sell(sym, px, entry=None, days=40):
 
 
 class Replay(unittest.TestCase):
+    def setUp(self):                                    # the worked amounts below use 10 drift slots (live: 5 since 2026-12-12)
+        from unittest import mock
+        p = mock.patch.object(ED, "K", 10); p.start(); self.addCleanup(p.stop)
+
     def test_results_gap_alone_is_its_own_backtest(self):
         r = res([[], [buy("A", 100.0), sell("A", 110.0, entry=100.0)], []])
         out = SC.replay({"results_gap": r}, 100_000, 3.0)
